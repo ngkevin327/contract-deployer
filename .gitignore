@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.local
+coverage/
+npm-debug.log
+yarn-error.log
+.idea/
+.vscode/
+tmp/
+*.tsbuildinfo
+docker-data/
+redis-data/
+postgres-data/

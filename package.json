@@ -1,0 +1,60 @@
+{
+  "name": "deployment-orchestrator",
+  "version": "0.1.0",
+  "description": "Internal deployment orchestration service for managed smart contract releases.",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "node dist/main.js",
+    "start:dev": "ts-node-dev --respawn --transpile-only src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:unit": "jest --runInBand",
+    "migrate:generate": "ts-node ./node_modules/typeorm/cli migration:generate -n",
+    "migrate:run": "ts-node ./node_modules/typeorm/cli migration:run"
+  },
+  "dependencies": {
+    "@nestjs/common": "^5.7.4",
+    "@nestjs/config": "^0.0.9",
+    "@nestjs/core": "^5.7.4",
+    "@nestjs/platform-express": "^5.7.4",
+    "@nestjs/typeorm": "^5.3.0",
+    "class-transformer": "^0.2.3",
+    "class-validator": "^0.9.1",
+    "ioredis": "^4.3.1",
+    "pg": "^7.4.3",
+    "reflect-metadata": "^0.1.12",
+    "rxjs": "^6.2.2",
+    "typeorm": "^0.2.8",
+    "uuid": "^3.3.2"
+  },
+  "devDependencies": {
+    "@types/jest": "^23.3.1",
+    "@types/node": "^10.5.2",
+    "@types/uuid": "^3.4.4",
+    "eslint": "^5.1.0",
+    "jest": "^23.4.2",
+    "ts-jest": "^23.1.4",
+    "ts-node": "^7.0.1",
+    "ts-node-dev": "^1.0.0-pre.31",
+    "typescript": "^3.0.1"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": ".",
+    "testRegex": ".spec.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "testEnvironment": "node",
+    "collectCoverageFrom": [
+      "src/**/*.ts"
+    ]
+  }
+}
