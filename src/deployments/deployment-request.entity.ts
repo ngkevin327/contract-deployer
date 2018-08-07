@@ -44,6 +44,15 @@ export class DeploymentRequestEntity {
   @Column({ type: 'text', nullable: true })
   failureReason!: string | null;
 
+  @Column({ type: 'integer', default: 0 })
+  attemptCount!: number;
+
+  @Column({ type: 'varchar', nullable: true })
+  currentStep!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lastTransitionAt!: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

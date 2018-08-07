@@ -48,4 +48,39 @@ describe('DeploymentService', () => {
       status: DeploymentStatus.Pending,
     });
   });
+
+  it('advances deployments to ready through validation', async () => {
+    const deployment = {
+      id: 'dep-2',
+      status: DeploymentStatus.Pending,
+      attemptCount: 0,
+      currentStep: null,
+      failureReason: null,
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value);
+
+    await expect(service.markReady('dep-2')).resolves.toMatchObject({
+      status: DeploymentStatus.Ready,
+      currentStep: 'await-broadcast',
+    });
+  });
+
+  it('records the failure reason when a deployment fails', async () => {
+    const deployment = {
+      id: 'dep-3',
+      status: DeploymentStatus.Ready,
+      attemptCount: 0,
+      currentStep: 'await-broadcast',
+      failureReason: null,
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value);
+
+    await expect(service.markFailed('dep-3', 'gas estimate rejected')).resolves.toMatchObject({
+      status: DeploymentStatus.Failed,
+      failureReason: 'gas estimate rejected',
+      attemptCount: 1,
+    });
+  });
 });

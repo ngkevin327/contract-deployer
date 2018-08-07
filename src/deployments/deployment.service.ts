@@ -3,9 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
+import { DeploymentStateMachine } from './deployment-state-machine';
 
 @Injectable()
 export class DeploymentService {
+  private readonly stateMachine = new DeploymentStateMachine();
+
   constructor(
     @InjectRepository(DeploymentRequestEntity)
     private readonly deploymentRepository: Repository<DeploymentRequestEntity>,
@@ -38,5 +41,33 @@ export class DeploymentService {
       },
       take: 50,
     });
+  }
+
+  async markReady(id: string): Promise<DeploymentRequestEntity> {
+    const deployment = await this.getRequestById(id);
+    const validating = this.stateMachine.transition(
+      deployment,
+      DeploymentStatus.Validating,
+      'validate-manifest',
+    );
+    const ready = this.stateMachine.transition(
+      validating,
+      DeploymentStatus.Ready,
+      'await-broadcast',
+    );
+
+    return this.deploymentRepository.save(ready);
+  }
+
+  async markFailed(id: string, failureReason: string): Promise<DeploymentRequestEntity> {
+    const deployment = await this.getRequestById(id);
+    const failed = this.stateMachine.transition(
+      deployment,
+      DeploymentStatus.Failed,
+      'record-failure',
+      failureReason,
+    );
+
+    return this.deploymentRepository.save(failed);
   }
 }
