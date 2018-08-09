@@ -44,6 +44,12 @@ export class DeploymentRequestEntity {
   @Column({ type: 'text', nullable: true })
   failureReason!: string | null;
 
+  @Column({ type: 'numeric', precision: 20, scale: 0, nullable: true })
+  gasLimit!: string | null;
+
+  @Column({ type: 'numeric', precision: 20, scale: 0, nullable: true })
+  gasPrice!: string | null;
+
   @Column({ type: 'integer', default: 0 })
   attemptCount!: number;
 

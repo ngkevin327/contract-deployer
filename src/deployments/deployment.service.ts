@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
+import { GasPolicy } from './gas-policy';
 
 @Injectable()
 export class DeploymentService {
@@ -12,13 +13,21 @@ export class DeploymentService {
   constructor(
     @InjectRepository(DeploymentRequestEntity)
     private readonly deploymentRepository: Repository<DeploymentRequestEntity>,
+    private readonly gasPolicy: GasPolicy,
   ) {}
 
   async createRequest(request: CreateDeploymentRequestDto): Promise<DeploymentRequestEntity> {
+    const gasBudget = this.gasPolicy.estimate(
+      request.network,
+      request.environment,
+      request.constructorArgs,
+    );
     const entity = this.deploymentRepository.create({
       ...request,
       status: DeploymentStatus.Pending,
       metadata: request.metadata || null,
+      gasLimit: gasBudget.gasLimit,
+      gasPrice: gasBudget.gasPrice,
     });
 
     return this.deploymentRepository.save(entity);
