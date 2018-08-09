@@ -21,6 +21,37 @@ transactions through AWS KMS backed keys.
 - Docker Compose for local integration environments
 - AWS KMS for transaction signing and key policy separation
 
+## Configuration notes
+
+- `runtime.*` holds worker concurrency, retry, and timeout budgets
+- `network.*` maps supported chains to RPC, confirmation, and nonce lease policies
+- `environmentPolicy.*` controls which environments may deploy to each network tier
+- local developers should wire only test networks; production RPC values live in secrets
+- application defaults are conservative so new environments do not silently deploy on mainnet
+
+## Example local environment
+
+```env
+PORT=3000
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=deployments
+WORKER_CONCURRENCY=4
+MAX_DEPLOYMENT_ATTEMPTS=4
+RETRY_BASE_DELAY_MS=15000
+ROLLBACK_TIMEOUT_MS=120000
+RINKEBY_RPC_URL=http://localhost:8545
+KOVAN_RPC_URL=http://localhost:8546
+MAINNET_CONFIRMATIONS=8
+MAINNET_GAS_CAP_GWEI=120
+```
+
+These values are enough to start the API locally without wiring real signing material.
+The service still needs environment-specific approval and signing providers before it can
+progress a request past the preflight stages in higher environments.
+
 ## Planned modules
 
 - request intake with environment and network validation

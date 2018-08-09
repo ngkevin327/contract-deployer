@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import environmentPolicy from './config/environment-policy';
+import networkConfig from './config/network.config';
+import runtimeConfig from './config/runtime.config';
 import { DeploymentModule } from './deployments/deployment.module';
 
 @Module({
@@ -8,6 +11,7 @@ import { DeploymentModule } from './deployments/deployment.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env.local', '.env'],
+      load: [runtimeConfig, networkConfig, environmentPolicy],
     }),
     TypeOrmModule.forRoot({
       type: 'postgres',
