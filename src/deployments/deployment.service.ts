@@ -5,6 +5,7 @@ import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto'
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
+import { NonceAllocator } from './nonce-allocator';
 
 @Injectable()
 export class DeploymentService {
@@ -14,6 +15,7 @@ export class DeploymentService {
     @InjectRepository(DeploymentRequestEntity)
     private readonly deploymentRepository: Repository<DeploymentRequestEntity>,
     private readonly gasPolicy: GasPolicy,
+    private readonly nonceAllocator: NonceAllocator,
   ) {}
 
   async createRequest(request: CreateDeploymentRequestDto): Promise<DeploymentRequestEntity> {
@@ -64,6 +66,18 @@ export class DeploymentService {
       DeploymentStatus.Ready,
       'await-broadcast',
     );
+
+    const lease = await this.nonceAllocator.reserve(
+      deployment.id,
+      deployment.requestedBy,
+      deployment.network,
+      45,
+    );
+    ready.metadata = {
+      ...(ready.metadata || {}),
+      nonceLeaseId: lease.id,
+      reservedNonce: lease.nonce,
+    };
 
     return this.deploymentRepository.save(ready);
   }
