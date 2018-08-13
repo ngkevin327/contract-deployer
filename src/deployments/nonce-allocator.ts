@@ -44,4 +44,8 @@ export class NonceAllocator {
   async release(leaseId: string): Promise<void> {
     await this.nonceLeaseRepository.update({ id: leaseId }, { released: true });
   }
+
+  async releaseByDeploymentId(deploymentId: string): Promise<void> {
+    await this.nonceLeaseRepository.update({ deploymentId, released: false }, { released: true });
+  }
 }

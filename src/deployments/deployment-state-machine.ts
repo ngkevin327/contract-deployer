@@ -34,13 +34,19 @@ export class DeploymentStateMachine {
     if (nextStatus === DeploymentStatus.Failed) {
       request.failureReason = failureReason || 'unknown deployment failure';
       request.attemptCount += 1;
+      request.currentStep = 'failed';
       return request;
     }
 
     if (nextStatus === DeploymentStatus.Pending) {
       request.failureReason = null;
+      request.currentStep = 'queued';
     }
 
     return request;
+  }
+
+  canRetry(request: DeploymentRequestEntity, maxAttempts: number): boolean {
+    return request.status === DeploymentStatus.Failed && request.attemptCount < maxAttempts;
   }
 }

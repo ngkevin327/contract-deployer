@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DeploymentService } from './deployment.service';
@@ -20,6 +21,18 @@ describe('DeploymentService', () => {
             save: jest.fn(),
             find: jest.fn(),
             findOne: jest.fn(),
+          },
+        },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn().mockImplementation((key: string) => {
+              if (key === 'runtime.maxAttempts') {
+                return 4;
+              }
+
+              return undefined;
+            }),
           },
         },
       ],
@@ -81,6 +94,24 @@ describe('DeploymentService', () => {
       status: DeploymentStatus.Failed,
       failureReason: 'gas estimate rejected',
       attemptCount: 1,
+    });
+  });
+
+  it('requeues failed deployments while attempts remain', async () => {
+    const deployment = {
+      id: 'dep-4',
+      status: DeploymentStatus.Failed,
+      attemptCount: 2,
+      currentStep: 'failed',
+      failureReason: 'rpc timeout',
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value);
+
+    await expect(service.retryFailedDeployment('dep-4')).resolves.toMatchObject({
+      status: DeploymentStatus.Pending,
+      currentStep: 'queued',
+      failureReason: null,
     });
   });
 });

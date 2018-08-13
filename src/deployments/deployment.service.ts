@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
@@ -15,6 +16,7 @@ export class DeploymentService {
   constructor(
     @InjectRepository(DeploymentRequestEntity)
     private readonly deploymentRepository: Repository<DeploymentRequestEntity>,
+    private readonly configService: ConfigService,
     private readonly gasPolicy: GasPolicy,
     private readonly nonceAllocator: NonceAllocator,
     private readonly deploymentCoordinator: RedisDeploymentCoordinator,
@@ -98,12 +100,26 @@ export class DeploymentService {
       failureReason,
     );
 
-    if (deployment.metadata?.nonceLeaseId) {
-      await this.nonceAllocator.release(String(deployment.metadata.nonceLeaseId));
-    }
-
+    await this.nonceAllocator.releaseByDeploymentId(deployment.id);
     await this.deploymentCoordinator.releaseBroadcastWindow(deployment.id);
 
     return this.deploymentRepository.save(failed);
+  }
+
+  async retryFailedDeployment(id: string): Promise<DeploymentRequestEntity> {
+    const deployment = await this.getRequestById(id);
+    const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
+
+    if (!this.stateMachine.canRetry(deployment, maxAttempts)) {
+      return deployment;
+    }
+
+    const retried = this.stateMachine.transition(
+      deployment,
+      DeploymentStatus.Pending,
+      'queued',
+    );
+
+    return this.deploymentRepository.save(retried);
   }
 }
