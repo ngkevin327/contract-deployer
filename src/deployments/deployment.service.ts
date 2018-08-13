@@ -6,6 +6,7 @@ import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
 import { NonceAllocator } from './nonce-allocator';
+import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 
 @Injectable()
 export class DeploymentService {
@@ -16,6 +17,7 @@ export class DeploymentService {
     private readonly deploymentRepository: Repository<DeploymentRequestEntity>,
     private readonly gasPolicy: GasPolicy,
     private readonly nonceAllocator: NonceAllocator,
+    private readonly deploymentCoordinator: RedisDeploymentCoordinator,
   ) {}
 
   async createRequest(request: CreateDeploymentRequestDto): Promise<DeploymentRequestEntity> {
@@ -56,6 +58,11 @@ export class DeploymentService {
 
   async markReady(id: string): Promise<DeploymentRequestEntity> {
     const deployment = await this.getRequestById(id);
+    const claimed = await this.deploymentCoordinator.claimBroadcastWindow(deployment);
+
+    if (!claimed) {
+      return this.markFailed(id, 'deployment already has an active broadcast worker');
+    }
     const validating = this.stateMachine.transition(
       deployment,
       DeploymentStatus.Validating,
@@ -90,6 +97,12 @@ export class DeploymentService {
       'record-failure',
       failureReason,
     );
+
+    if (deployment.metadata?.nonceLeaseId) {
+      await this.nonceAllocator.release(String(deployment.metadata.nonceLeaseId));
+    }
+
+    await this.deploymentCoordinator.releaseBroadcastWindow(deployment.id);
 
     return this.deploymentRepository.save(failed);
   }

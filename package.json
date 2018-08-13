@@ -7,11 +7,13 @@
   "scripts": {
     "start": "node dist/main.js",
     "start:dev": "ts-node-dev --respawn --transpile-only src/main.ts",
+    "start:worker": "ts-node-dev --respawn --transpile-only src/worker.ts",
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:unit": "jest --runInBand",
+    "queue:inspect": "node scripts/inspect-redis-queue.js",
     "migrate:generate": "ts-node ./node_modules/typeorm/cli migration:generate -n",
     "migrate:run": "ts-node ./node_modules/typeorm/cli migration:run"
   },
@@ -27,6 +29,7 @@
     "pg": "^7.4.3",
     "reflect-metadata": "^0.1.12",
     "rxjs": "^6.2.2",
+    "bull": "^3.4.7",
     "typeorm": "^0.2.8",
     "uuid": "^3.3.2"
   },

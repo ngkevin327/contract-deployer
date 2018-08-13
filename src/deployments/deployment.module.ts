@@ -6,11 +6,12 @@ import { DeploymentService } from './deployment.service';
 import { GasPolicy } from './gas-policy';
 import { NonceLeaseEntity } from './nonce-lease.entity';
 import { NonceAllocator } from './nonce-allocator';
+import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 
 @Module({
   imports: [TypeOrmModule.forFeature([DeploymentRequestEntity, NonceLeaseEntity])],
   controllers: [DeploymentController],
-  providers: [DeploymentService, GasPolicy, NonceAllocator],
-  exports: [DeploymentService],
+  providers: [DeploymentService, GasPolicy, NonceAllocator, RedisDeploymentCoordinator],
+  exports: [DeploymentService, RedisDeploymentCoordinator],
 })
 export class DeploymentModule {}
