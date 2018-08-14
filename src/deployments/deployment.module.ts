@@ -7,11 +7,12 @@ import { GasPolicy } from './gas-policy';
 import { NonceLeaseEntity } from './nonce-lease.entity';
 import { NonceAllocator } from './nonce-allocator';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
+import { KmsSigner } from './kms-signer';
 
 @Module({
   imports: [TypeOrmModule.forFeature([DeploymentRequestEntity, NonceLeaseEntity])],
   controllers: [DeploymentController],
-  providers: [DeploymentService, GasPolicy, NonceAllocator, RedisDeploymentCoordinator],
+  providers: [DeploymentService, GasPolicy, NonceAllocator, RedisDeploymentCoordinator, KmsSigner],
   exports: [DeploymentService, RedisDeploymentCoordinator],
 })
 export class DeploymentModule {}

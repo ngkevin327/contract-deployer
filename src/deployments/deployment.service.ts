@@ -6,6 +6,7 @@ import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto'
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
+import { KmsSigner } from './kms-signer';
 import { NonceAllocator } from './nonce-allocator';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 
@@ -18,6 +19,7 @@ export class DeploymentService {
     private readonly deploymentRepository: Repository<DeploymentRequestEntity>,
     private readonly configService: ConfigService,
     private readonly gasPolicy: GasPolicy,
+    private readonly kmsSigner: KmsSigner,
     private readonly nonceAllocator: NonceAllocator,
     private readonly deploymentCoordinator: RedisDeploymentCoordinator,
   ) {}
@@ -86,6 +88,16 @@ export class DeploymentService {
       ...(ready.metadata || {}),
       nonceLeaseId: lease.id,
       reservedNonce: lease.nonce,
+    };
+    const signedTransaction = await this.kmsSigner.signDeployment(
+      ready,
+      deployment.requestedBy,
+    );
+    ready.signedTransactionHash = signedTransaction.txHash;
+    ready.signerKeyId = signedTransaction.signerKeyId;
+    ready.metadata = {
+      ...(ready.metadata || {}),
+      signerAlgorithm: signedTransaction.algorithm,
     };
 
     return this.deploymentRepository.save(ready);

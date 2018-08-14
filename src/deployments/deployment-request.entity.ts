@@ -50,6 +50,12 @@ export class DeploymentRequestEntity {
   @Column({ type: 'numeric', precision: 20, scale: 0, nullable: true })
   gasPrice!: string | null;
 
+  @Column({ type: 'varchar', nullable: true })
+  signerKeyId!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  signedTransactionHash!: string | null;
+
   @Column({ type: 'integer', default: 0 })
   attemptCount!: number;
 
