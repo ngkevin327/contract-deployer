@@ -52,6 +52,16 @@ These values are enough to start the API locally without wiring real signing mat
 The service still needs environment-specific approval and signing providers before it can
 progress a request past the preflight stages in higher environments.
 
+## Local stack
+
+1. Copy `.env.example` to `.env.local` and adjust any local RPC endpoints.
+2. Run `npm run docker:up` to start PostgreSQL, Redis, and the local API container.
+3. Install dependencies on the host if you want to run the service outside Docker.
+4. Use `npm run docker:down` when you want to stop the local stack and preserve data volumes.
+
+The compose setup is meant for integration work. It intentionally uses durable local volumes
+so retry and lease behavior can be inspected across restarts.
+
 ## Planned modules
 
 - request intake with environment and network validation

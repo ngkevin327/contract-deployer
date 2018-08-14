@@ -1,0 +1,50 @@
+version: '3.6'
+
+services:
+  postgres:
+    image: postgres:10
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: deployments
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:5
+    ports:
+      - '6379:6379'
+    volumes:
+      - ./redis-data:/data
+    command: ['redis-server', '--appendonly', 'yes']
+
+  api:
+    image: node:10
+    working_dir: /usr/src/app
+    command: ['npm', 'run', 'start:dev']
+    environment:
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: deployments
+      REDIS_URL: redis://redis:6379
+      RINKEBY_RPC_URL: http://host.docker.internal:8545
+      KOVAN_RPC_URL: http://host.docker.internal:8546
+    ports:
+      - '3000:3000'
+    volumes:
+      - .:/usr/src/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
