@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DeploymentController } from './deployment.controller';
+import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentRequestEntity } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
 import { GasPolicy } from './gas-policy';
@@ -13,7 +14,15 @@ import { RollbackPlanBuilder } from './rollback-plan';
 @Module({
   imports: [TypeOrmModule.forFeature([DeploymentRequestEntity, NonceLeaseEntity])],
   controllers: [DeploymentController],
-  providers: [DeploymentService, GasPolicy, NonceAllocator, RedisDeploymentCoordinator, KmsSigner, RollbackPlanBuilder],
+  providers: [
+    DeploymentService,
+    DeploymentOrchestrator,
+    GasPolicy,
+    NonceAllocator,
+    RedisDeploymentCoordinator,
+    KmsSigner,
+    RollbackPlanBuilder,
+  ],
   exports: [DeploymentService, RedisDeploymentCoordinator],
 })
 export class DeploymentModule {}

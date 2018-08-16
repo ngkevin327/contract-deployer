@@ -137,4 +137,32 @@ export class DeploymentService {
 
     return this.deploymentRepository.save(retried);
   }
+
+  async updateMetadata(
+    id: string,
+    metadata: Record<string, unknown>,
+  ): Promise<DeploymentRequestEntity> {
+    const deployment = await this.getRequestById(id);
+    deployment.metadata = {
+      ...(deployment.metadata || {}),
+      ...metadata,
+    };
+
+    return this.deploymentRepository.save(deployment);
+  }
+
+  async transitionStatus(
+    deployment: DeploymentRequestEntity,
+    fromStatus: DeploymentStatus,
+    toStatus: DeploymentStatus,
+    step: string,
+  ): Promise<DeploymentRequestEntity> {
+    if (deployment.status !== fromStatus) {
+      deployment.status = fromStatus;
+    }
+
+    const transitioned = this.stateMachine.transition(deployment, toStatus, step);
+
+    return this.deploymentRepository.save(transitioned);
+  }
 }

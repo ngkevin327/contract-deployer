@@ -1,10 +1,14 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
+import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentService } from './deployment.service';
 
 @Controller('deployments')
 export class DeploymentController {
-  constructor(private readonly deploymentService: DeploymentService) {}
+  constructor(
+    private readonly deploymentService: DeploymentService,
+    private readonly deploymentOrchestrator: DeploymentOrchestrator,
+  ) {}
 
   @Post()
   create(@Body() request: CreateDeploymentRequestDto) {
@@ -19,5 +23,10 @@ export class DeploymentController {
   @Get()
   list() {
     return this.deploymentService.listRequests();
+  }
+
+  @Post(':id/prepare')
+  prepare(@Param('id') id: string) {
+    return this.deploymentOrchestrator.prepareForBroadcast(id);
   }
 }
