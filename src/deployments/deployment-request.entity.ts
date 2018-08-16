@@ -56,6 +56,9 @@ export class DeploymentRequestEntity {
   @Column({ type: 'varchar', nullable: true })
   signedTransactionHash!: string | null;
 
+  @Column({ type: 'jsonb', nullable: true })
+  rollbackPlan!: Record<string, unknown> | null;
+
   @Column({ type: 'integer', default: 0 })
   attemptCount!: number;
 

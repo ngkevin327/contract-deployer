@@ -9,6 +9,7 @@ import { GasPolicy } from './gas-policy';
 import { KmsSigner } from './kms-signer';
 import { NonceAllocator } from './nonce-allocator';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
+import { RollbackPlanBuilder } from './rollback-plan';
 
 @Injectable()
 export class DeploymentService {
@@ -22,6 +23,7 @@ export class DeploymentService {
     private readonly kmsSigner: KmsSigner,
     private readonly nonceAllocator: NonceAllocator,
     private readonly deploymentCoordinator: RedisDeploymentCoordinator,
+    private readonly rollbackPlanBuilder: RollbackPlanBuilder,
   ) {}
 
   async createRequest(request: CreateDeploymentRequestDto): Promise<DeploymentRequestEntity> {
@@ -111,6 +113,7 @@ export class DeploymentService {
       'record-failure',
       failureReason,
     );
+    failed.rollbackPlan = this.rollbackPlanBuilder.build(deployment);
 
     await this.nonceAllocator.releaseByDeploymentId(deployment.id);
     await this.deploymentCoordinator.releaseBroadcastWindow(deployment.id);
