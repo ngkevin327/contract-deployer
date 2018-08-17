@@ -1,13 +1,22 @@
 import { Injectable } from '@nestjs/common';
+import { DeploymentAuditService } from './deployment-audit.service';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
 
 @Injectable()
 export class DeploymentOrchestrator {
-  constructor(private readonly deploymentService: DeploymentService) {}
+  constructor(
+    private readonly deploymentService: DeploymentService,
+    private readonly deploymentAuditService: DeploymentAuditService,
+  ) {}
 
   async prepareForBroadcast(id: string): Promise<DeploymentRequestEntity> {
-    return this.deploymentService.markReady(id);
+    const deployment = await this.deploymentService.markReady(id);
+    await this.deploymentAuditService.record(deployment, 'deployment.ready', {
+      currentStep: deployment.currentStep,
+      signerKeyId: deployment.signerKeyId,
+    });
+    return deployment;
   }
 
   async recordBroadcast(id: string, txHash: string): Promise<DeploymentRequestEntity> {
@@ -34,6 +43,11 @@ export class DeploymentOrchestrator {
   }
 
   async failDeployment(id: string, reason: string): Promise<DeploymentRequestEntity> {
-    return this.deploymentService.markFailed(id, reason);
+    const deployment = await this.deploymentService.markFailed(id, reason);
+    await this.deploymentAuditService.record(deployment, 'deployment.failed', {
+      reason,
+      attemptCount: deployment.attemptCount,
+    });
+    return deployment;
   }
 }
