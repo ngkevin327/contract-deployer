@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { DeploymentAuditService } from './deployment-audit.service';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
+import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 
 @Injectable()
 export class DeploymentOrchestrator {
   constructor(
     private readonly deploymentService: DeploymentService,
     private readonly deploymentAuditService: DeploymentAuditService,
+    private readonly deploymentCoordinator: RedisDeploymentCoordinator,
   ) {}
 
   async prepareForBroadcast(id: string): Promise<DeploymentRequestEntity> {
@@ -20,6 +22,8 @@ export class DeploymentOrchestrator {
   }
 
   async recordBroadcast(id: string, txHash: string): Promise<DeploymentRequestEntity> {
+    await this.deploymentCoordinator.markWorkerHeartbeat(id);
+
     return this.deploymentService.updateMetadata(id, {
       txHash,
       broadcastedAt: new Date().toISOString(),

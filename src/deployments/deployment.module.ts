@@ -12,6 +12,7 @@ import { NonceAllocator } from './nonce-allocator';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 import { KmsSigner } from './kms-signer';
 import { RollbackPlanBuilder } from './rollback-plan';
+import { StaleDeploymentRecovery } from './stale-deployment-recovery';
 
 @Module({
   imports: [TypeOrmModule.forFeature([DeploymentRequestEntity, NonceLeaseEntity, DeploymentAuditEntity])],
@@ -25,7 +26,8 @@ import { RollbackPlanBuilder } from './rollback-plan';
     RedisDeploymentCoordinator,
     KmsSigner,
     RollbackPlanBuilder,
+    StaleDeploymentRecovery,
   ],
-  exports: [DeploymentService, DeploymentAuditService, RedisDeploymentCoordinator],
+  exports: [DeploymentService, DeploymentAuditService, RedisDeploymentCoordinator, StaleDeploymentRecovery],
 })
 export class DeploymentModule {}

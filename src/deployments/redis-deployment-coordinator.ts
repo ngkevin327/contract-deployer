@@ -59,6 +59,15 @@ export class RedisDeploymentCoordinator {
     await this.redisClient.expire(this.buildStatusKey(deploymentId), 3600);
   }
 
+  async markWorkerHeartbeat(deploymentId: string): Promise<void> {
+    await this.redisClient.set(
+      this.buildLockKey(deploymentId),
+      String(Date.now()),
+      'EX',
+      60,
+    );
+  }
+
   async snapshot(deploymentId: string): Promise<Record<string, string>> {
     const snapshot = await this.redisClient.hgetall(this.buildStatusKey(deploymentId));
 
