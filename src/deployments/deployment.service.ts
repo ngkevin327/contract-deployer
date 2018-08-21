@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
+import { DeploymentEnvironment, TargetNetwork } from './dto/create-deployment-request.dto';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
@@ -10,6 +11,14 @@ import { KmsSigner } from './kms-signer';
 import { NonceAllocator } from './nonce-allocator';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 import { RollbackPlanBuilder } from './rollback-plan';
+
+interface EnvironmentPolicy {
+  allowMainnet: boolean;
+  requireManualApproval: boolean;
+  rollbackOnFailure: boolean;
+  auditBroadcasts: boolean;
+  allowConcurrentDeployments: boolean;
+}
 
 @Injectable()
 export class DeploymentService {
@@ -27,17 +36,27 @@ export class DeploymentService {
   ) {}
 
   async createRequest(request: CreateDeploymentRequestDto): Promise<DeploymentRequestEntity> {
+    this.assertNetworkAllowed(request.environment, request.network);
+
     const gasBudget = this.gasPolicy.estimate(
       request.network,
       request.environment,
       request.constructorArgs,
     );
+    const now = new Date();
+    const needsApproval = this.requiresManualApproval(request.environment);
     const entity = this.deploymentRepository.create({
       ...request,
       status: DeploymentStatus.Pending,
-      metadata: request.metadata || null,
+      metadata: {
+        ...(request.metadata || {}),
+        approvalStatus: needsApproval ? 'pending' : 'not-required',
+      },
       gasLimit: gasBudget.gasLimit,
       gasPrice: gasBudget.gasPrice,
+      approvalRequestedAt: needsApproval ? now : null,
+      approvedAt: null,
+      approvedBy: null,
     });
 
     return this.deploymentRepository.save(entity);
@@ -64,6 +83,11 @@ export class DeploymentService {
 
   async markReady(id: string): Promise<DeploymentRequestEntity> {
     const deployment = await this.getRequestById(id);
+
+    if (this.requiresManualApproval(deployment.environment) && !deployment.approvedAt) {
+      throw new BadRequestException(`Deployment ${deployment.id} requires manual approval`);
+    }
+
     const claimed = await this.deploymentCoordinator.claimBroadcastWindow(deployment);
 
     if (!claimed) {
@@ -103,6 +127,31 @@ export class DeploymentService {
     };
 
     return this.deploymentRepository.save(ready);
+  }
+
+  async approveRequest(id: string, approvedBy: string): Promise<DeploymentRequestEntity> {
+    const deployment = await this.getRequestById(id);
+
+    if (!this.requiresManualApproval(deployment.environment)) {
+      deployment.metadata = {
+        ...(deployment.metadata || {}),
+        approvalStatus: 'not-required',
+      };
+      return this.deploymentRepository.save(deployment);
+    }
+
+    if (deployment.approvedAt) {
+      return deployment;
+    }
+
+    deployment.approvedAt = new Date();
+    deployment.approvedBy = approvedBy;
+    deployment.metadata = {
+      ...(deployment.metadata || {}),
+      approvalStatus: 'approved',
+    };
+
+    return this.deploymentRepository.save(deployment);
   }
 
   async markFailed(id: string, failureReason: string): Promise<DeploymentRequestEntity> {
@@ -164,5 +213,38 @@ export class DeploymentService {
     const transitioned = this.stateMachine.transition(deployment, toStatus, step);
 
     return this.deploymentRepository.save(transitioned);
+  }
+
+  private requiresManualApproval(environment: DeploymentEnvironment): boolean {
+    return this.getEnvironmentPolicy(environment).requireManualApproval;
+  }
+
+  private assertNetworkAllowed(
+    environment: DeploymentEnvironment,
+    network: TargetNetwork,
+  ): void {
+    if (network !== TargetNetwork.Mainnet) {
+      return;
+    }
+
+    const policy = this.getEnvironmentPolicy(environment);
+
+    if (!policy.allowMainnet) {
+      throw new BadRequestException(
+        `Environment ${environment} is not allowed to deploy to ${network}`,
+      );
+    }
+  }
+
+  private getEnvironmentPolicy(environment: DeploymentEnvironment): EnvironmentPolicy {
+    const policy = this.configService.get<EnvironmentPolicy>(`environmentPolicy.${environment}`);
+
+    return policy || {
+      allowMainnet: false,
+      requireManualApproval: false,
+      rollbackOnFailure: false,
+      auditBroadcasts: false,
+      allowConcurrentDeployments: true,
+    };
   }
 }

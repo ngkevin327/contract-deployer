@@ -25,6 +25,11 @@ export class DeploymentController {
     return this.deploymentService.listRequests();
   }
 
+  @Post(':id/approve/:approvedBy')
+  approve(@Param('id') id: string, @Param('approvedBy') approvedBy: string) {
+    return this.deploymentService.approveRequest(id, approvedBy);
+  }
+
   @Post(':id/prepare')
   prepare(@Param('id') id: string) {
     return this.deploymentOrchestrator.prepareForBroadcast(id);

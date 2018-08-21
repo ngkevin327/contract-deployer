@@ -1,6 +1,5 @@
-import { Test } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DeploymentService } from './deployment.service';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
@@ -9,37 +8,102 @@ import { DeploymentEnvironment, TargetNetwork } from './dto/create-deployment-re
 describe('DeploymentService', () => {
   let service: DeploymentService;
   let repository: jest.Mocked<Repository<DeploymentRequestEntity>>;
+  let configService: jest.Mocked<ConfigService>;
+  let gasPolicy: { estimate: jest.Mock };
+  let kmsSigner: { signDeployment: jest.Mock };
+  let nonceAllocator: { reserve: jest.Mock; releaseByDeploymentId: jest.Mock };
+  let deploymentCoordinator: {
+    claimBroadcastWindow: jest.Mock;
+    releaseBroadcastWindow: jest.Mock;
+  };
+  let rollbackPlanBuilder: { build: jest.Mock };
 
-  beforeEach(async () => {
-    const module = await Test.createTestingModule({
-      providers: [
-        DeploymentService,
-        {
-          provide: getRepositoryToken(DeploymentRequestEntity),
-          useValue: {
-            create: jest.fn(),
-            save: jest.fn(),
-            find: jest.fn(),
-            findOne: jest.fn(),
-          },
-        },
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn().mockImplementation((key: string) => {
-              if (key === 'runtime.maxAttempts') {
-                return 4;
-              }
+  beforeEach(() => {
+    repository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      findOne: jest.fn(),
+    } as unknown as jest.Mocked<Repository<DeploymentRequestEntity>>;
+    configService = {
+      get: jest.fn().mockImplementation((key: string) => {
+        if (key === 'runtime.maxAttempts') {
+          return 4;
+        }
 
-              return undefined;
-            }),
-          },
-        },
-      ],
-    }).compile();
+        if (key === 'environmentPolicy.development') {
+          return {
+            allowMainnet: false,
+            requireManualApproval: false,
+            rollbackOnFailure: false,
+            auditBroadcasts: false,
+            allowConcurrentDeployments: true,
+          };
+        }
 
-    service = module.get(DeploymentService);
-    repository = module.get(getRepositoryToken(DeploymentRequestEntity));
+        if (key === 'environmentPolicy.staging') {
+          return {
+            allowMainnet: false,
+            requireManualApproval: true,
+            rollbackOnFailure: true,
+            auditBroadcasts: true,
+            allowConcurrentDeployments: true,
+          };
+        }
+
+        if (key === 'environmentPolicy.production') {
+          return {
+            allowMainnet: true,
+            requireManualApproval: true,
+            rollbackOnFailure: true,
+            auditBroadcasts: true,
+            allowConcurrentDeployments: false,
+          };
+        }
+
+        return undefined;
+      }),
+    } as unknown as jest.Mocked<ConfigService>;
+    gasPolicy = {
+      estimate: jest.fn().mockReturnValue({
+        gasLimit: '220000',
+        gasPrice: '20',
+        source: 'network-default',
+      }),
+    };
+    kmsSigner = {
+      signDeployment: jest.fn().mockResolvedValue({
+        txHash: '0xabc',
+        signerKeyId: 'kms-key-1',
+        algorithm: 'ECDSA_SHA_256',
+      }),
+    };
+    nonceAllocator = {
+      reserve: jest.fn().mockResolvedValue({
+        id: 'lease-1',
+        nonce: 11,
+      }),
+      releaseByDeploymentId: jest.fn().mockResolvedValue(undefined),
+    };
+    deploymentCoordinator = {
+      claimBroadcastWindow: jest.fn().mockResolvedValue(true),
+      releaseBroadcastWindow: jest.fn().mockResolvedValue(undefined),
+    };
+    rollbackPlanBuilder = {
+      build: jest.fn().mockReturnValue({
+        steps: ['cancel-broadcast', 'reconcile-nonce'],
+      }),
+    };
+
+    service = new DeploymentService(
+      repository,
+      configService,
+      gasPolicy as any,
+      kmsSigner as any,
+      nonceAllocator as any,
+      deploymentCoordinator as any,
+      rollbackPlanBuilder as any,
+    );
   });
 
   it('persists requests as pending', async () => {
@@ -59,13 +123,30 @@ describe('DeploymentService', () => {
     await expect(service.createRequest(input)).resolves.toMatchObject({
       id: 'dep-1',
       status: DeploymentStatus.Pending,
+      metadata: {
+        approvalStatus: 'pending',
+      },
     });
+  });
+
+  it('rejects mainnet requests from environments that do not allow them', async () => {
+    await expect(
+      service.createRequest({
+        releaseId: 'rel-mainnet',
+        contractName: 'TreasuryVault',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Mainnet,
+        constructorArgs: {},
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('advances deployments to ready through validation', async () => {
     const deployment = {
       id: 'dep-2',
       status: DeploymentStatus.Pending,
+      environment: DeploymentEnvironment.Production,
       attemptCount: 0,
       currentStep: null,
       failureReason: null,
@@ -73,9 +154,29 @@ describe('DeploymentService', () => {
     repository.findOne.mockResolvedValue(deployment);
     repository.save.mockImplementation(async (value) => value);
 
-    await expect(service.markReady('dep-2')).resolves.toMatchObject({
+    await expect(service.markReady('dep-2')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('marks approved requests as ready after validation and signing', async () => {
+    const deployment = {
+      id: 'dep-2b',
+      requestedBy: 'platform-release',
+      network: TargetNetwork.Mainnet,
+      environment: DeploymentEnvironment.Production,
+      status: DeploymentStatus.Pending,
+      attemptCount: 0,
+      approvedAt: new Date('2018-08-21T09:00:00-05:00'),
+      metadata: {
+        approvalStatus: 'approved',
+      },
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value as DeploymentRequestEntity);
+
+    await expect(service.markReady('dep-2b')).resolves.toMatchObject({
       status: DeploymentStatus.Ready,
       currentStep: 'await-broadcast',
+      signerKeyId: 'kms-key-1',
     });
   });
 
@@ -112,6 +213,27 @@ describe('DeploymentService', () => {
       status: DeploymentStatus.Pending,
       currentStep: 'queued',
       failureReason: null,
+    });
+  });
+
+  it('stores approver details for environments that require approval', async () => {
+    const deployment = {
+      id: 'dep-6',
+      environment: DeploymentEnvironment.Staging,
+      approvedAt: null,
+      approvedBy: null,
+      metadata: {
+        approvalStatus: 'pending',
+      },
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value as DeploymentRequestEntity);
+
+    await expect(service.approveRequest('dep-6', 'release-manager')).resolves.toMatchObject({
+      approvedBy: 'release-manager',
+      metadata: {
+        approvalStatus: 'approved',
+      },
     });
   });
 });

@@ -56,6 +56,15 @@ export class DeploymentRequestEntity {
   @Column({ type: 'varchar', nullable: true })
   signedTransactionHash!: string | null;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  approvalRequestedAt!: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  approvedAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  approvedBy!: string | null;
+
   @Column({ type: 'jsonb', nullable: true })
   rollbackPlan!: Record<string, unknown> | null;
 
