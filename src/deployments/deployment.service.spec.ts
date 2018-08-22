@@ -236,4 +236,48 @@ describe('DeploymentService', () => {
       },
     });
   });
+
+  it('moves ready deployments into broadcasting when a tx hash is recorded', async () => {
+    const deployment = {
+      id: 'dep-7',
+      status: DeploymentStatus.Ready,
+      currentStep: 'await-broadcast',
+      metadata: {
+        approvalStatus: 'approved',
+      },
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value as DeploymentRequestEntity);
+
+    await expect(service.recordBroadcastProgress('dep-7', '0xbeef')).resolves.toMatchObject({
+      status: DeploymentStatus.Broadcasting,
+      currentStep: 'submitted-to-network',
+      metadata: expect.objectContaining({
+        txHash: '0xbeef',
+        phase: 'broadcasted',
+      }),
+    });
+  });
+
+  it('moves broadcasting deployments into confirming before success is recorded', async () => {
+    const deployment = {
+      id: 'dep-8',
+      status: DeploymentStatus.Broadcasting,
+      currentStep: 'submitted-to-network',
+      metadata: {
+        txHash: '0xbeef',
+      },
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value as DeploymentRequestEntity);
+
+    await expect(service.beginConfirmation('dep-8', 8721)).resolves.toMatchObject({
+      status: DeploymentStatus.Confirming,
+      currentStep: 'await-confirmation',
+      metadata: expect.objectContaining({
+        firstObservedBlockNumber: 8721,
+        phase: 'confirming',
+      }),
+    });
+  });
 });

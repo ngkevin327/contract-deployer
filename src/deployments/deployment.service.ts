@@ -200,6 +200,48 @@ export class DeploymentService {
     return this.deploymentRepository.save(deployment);
   }
 
+  async recordBroadcastProgress(
+    id: string,
+    txHash: string,
+  ): Promise<DeploymentRequestEntity> {
+    const deployment = await this.getRequestById(id);
+    const broadcasting = await this.transitionStatus(
+      deployment,
+      DeploymentStatus.Ready,
+      DeploymentStatus.Broadcasting,
+      'submitted-to-network',
+    );
+    broadcasting.metadata = {
+      ...(broadcasting.metadata || {}),
+      txHash,
+      broadcastedAt: new Date().toISOString(),
+      phase: 'broadcasted',
+    };
+
+    return this.deploymentRepository.save(broadcasting);
+  }
+
+  async beginConfirmation(
+    id: string,
+    blockNumber: number,
+  ): Promise<DeploymentRequestEntity> {
+    const deployment = await this.getRequestById(id);
+    const confirming = await this.transitionStatus(
+      deployment,
+      DeploymentStatus.Broadcasting,
+      DeploymentStatus.Confirming,
+      'await-confirmation',
+    );
+    confirming.metadata = {
+      ...(confirming.metadata || {}),
+      confirmationStartedAt: new Date().toISOString(),
+      firstObservedBlockNumber: blockNumber,
+      phase: 'confirming',
+    };
+
+    return this.deploymentRepository.save(confirming);
+  }
+
   async transitionStatus(
     deployment: DeploymentRequestEntity,
     fromStatus: DeploymentStatus,

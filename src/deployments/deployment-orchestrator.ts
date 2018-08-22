@@ -23,27 +23,41 @@ export class DeploymentOrchestrator {
 
   async recordBroadcast(id: string, txHash: string): Promise<DeploymentRequestEntity> {
     await this.deploymentCoordinator.markWorkerHeartbeat(id);
-
-    return this.deploymentService.updateMetadata(id, {
+    const deployment = await this.deploymentService.recordBroadcastProgress(id, txHash);
+    await this.deploymentAuditService.record(deployment, 'deployment.broadcasted', {
       txHash,
-      broadcastedAt: new Date().toISOString(),
-      phase: 'broadcasted',
+      currentStep: deployment.currentStep,
     });
+    return deployment;
   }
 
   async recordConfirmation(id: string, blockNumber: number): Promise<DeploymentRequestEntity> {
+    const confirming = await this.deploymentService.beginConfirmation(id, blockNumber);
+    await this.deploymentAuditService.record(confirming, 'deployment.confirming', {
+      blockNumber,
+      currentStep: confirming.currentStep,
+    });
     const deployment = await this.deploymentService.updateMetadata(id, {
       confirmedAt: new Date().toISOString(),
       confirmedBlockNumber: blockNumber,
       phase: 'confirmed',
+      confirmationStartedAt:
+        confirming.metadata && typeof confirming.metadata.confirmationStartedAt === 'string'
+          ? confirming.metadata.confirmationStartedAt
+          : undefined,
     });
 
-    return this.deploymentService.transitionStatus(
+    const succeeded = await this.deploymentService.transitionStatus(
       deployment,
       DeploymentStatus.Confirming,
       DeploymentStatus.Succeeded,
       'confirmed-on-chain',
     );
+    await this.deploymentAuditService.record(succeeded, 'deployment.succeeded', {
+      blockNumber,
+      currentStep: succeeded.currentStep,
+    });
+    return succeeded;
   }
 
   async failDeployment(id: string, reason: string): Promise<DeploymentRequestEntity> {
