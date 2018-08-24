@@ -2,6 +2,16 @@ import { Injectable } from '@nestjs/common';
 import Redis from 'ioredis';
 import { DeploymentRequestEntity } from './deployment-request.entity';
 
+export interface BroadcastSnapshot {
+  phase?: string;
+  txHash?: string;
+  blockNumber?: number;
+  readyAt?: number;
+  broadcastedAt?: number;
+  confirmedAt?: number;
+  lastHeartbeatAt?: number;
+}
+
 @Injectable()
 export class RedisDeploymentCoordinator {
   private readonly redisClient: Redis.Redis;
@@ -12,13 +22,21 @@ export class RedisDeploymentCoordinator {
 
   async claimBroadcastWindow(deployment: DeploymentRequestEntity): Promise<boolean> {
     const key = this.buildLockKey(deployment.id);
+    const now = Date.now();
     const result = await this.redisClient.set(
       key,
-      String(Date.now()),
+      String(now),
       'EX',
       60,
       'NX',
     );
+
+    if (result === 'OK') {
+      await this.persistStatus(deployment.id, {
+        phase: 'claimed',
+        lastHeartbeatAt: now,
+      }, 3600);
+    }
 
     return result === 'OK';
   }
@@ -37,41 +55,70 @@ export class RedisDeploymentCoordinator {
     return Number(value);
   }
 
+  async markReadyForBroadcast(deploymentId: string, leaseId: string, reservedNonce: number): Promise<void> {
+    await this.persistStatus(deploymentId, {
+      phase: 'ready',
+      readyAt: Date.now(),
+      nonceLeaseId: leaseId,
+      reservedNonce,
+    }, 3600);
+  }
+
   async markBroadcastStarted(deploymentId: string, txHash: string): Promise<void> {
-    await this.redisClient.hset(
-      this.buildStatusKey(deploymentId),
-      'broadcastedAt',
-      String(Date.now()),
-      'txHash',
+    await this.persistStatus(deploymentId, {
+      phase: 'broadcasting',
+      broadcastedAt: Date.now(),
       txHash,
-    );
-    await this.redisClient.expire(this.buildStatusKey(deploymentId), 3600);
+    }, 3600);
   }
 
   async markConfirmationSeen(deploymentId: string, blockNumber: number): Promise<void> {
-    await this.redisClient.hset(
-      this.buildStatusKey(deploymentId),
-      'confirmedAt',
-      String(Date.now()),
-      'blockNumber',
-      String(blockNumber),
-    );
-    await this.redisClient.expire(this.buildStatusKey(deploymentId), 3600);
+    await this.persistStatus(deploymentId, {
+      phase: 'confirmed',
+      confirmedAt: Date.now(),
+      blockNumber,
+    }, 3600);
   }
 
   async markWorkerHeartbeat(deploymentId: string): Promise<void> {
+    const now = Date.now();
     await this.redisClient.set(
       this.buildLockKey(deploymentId),
-      String(Date.now()),
+      String(now),
       'EX',
       60,
     );
+    await this.persistStatus(deploymentId, {
+      lastHeartbeatAt: now,
+    }, 3600);
   }
 
-  async snapshot(deploymentId: string): Promise<Record<string, string>> {
+  async snapshot(deploymentId: string): Promise<BroadcastSnapshot> {
     const snapshot = await this.redisClient.hgetall(this.buildStatusKey(deploymentId));
 
-    return snapshot || {};
+    if (!snapshot) {
+      return {};
+    }
+
+    return Object.keys(snapshot).reduce((parsed, key) => {
+      const value = snapshot[key];
+
+      if (!value) {
+        return parsed;
+      }
+
+      if (['readyAt', 'broadcastedAt', 'confirmedAt', 'blockNumber', 'reservedNonce', 'lastHeartbeatAt'].includes(key)) {
+        return {
+          ...parsed,
+          [key]: Number(value),
+        };
+      }
+
+      return {
+        ...parsed,
+        [key]: value,
+      };
+    }, {} as BroadcastSnapshot);
   }
 
   async releaseBroadcastWindow(deploymentId: string): Promise<void> {
@@ -85,5 +132,29 @@ export class RedisDeploymentCoordinator {
 
   private buildStatusKey(deploymentId: string): string {
     return `deployment:${deploymentId}:broadcast-status`;
+  }
+
+  private async persistStatus(
+    deploymentId: string,
+    status: Record<string, string | number>,
+    ttlSeconds: number,
+  ): Promise<void> {
+    const payload = Object.keys(status).reduce<string[]>((entries, key) => {
+      const value = status[key];
+
+      if (value === undefined || value === null) {
+        return entries;
+      }
+
+      entries.push(key, String(value));
+      return entries;
+    }, []);
+
+    if (!payload.length) {
+      return;
+    }
+
+    await this.redisClient.hset(this.buildStatusKey(deploymentId), ...payload);
+    await this.redisClient.expire(this.buildStatusKey(deploymentId), ttlSeconds);
   }
 }

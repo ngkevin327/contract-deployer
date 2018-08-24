@@ -14,6 +14,19 @@ export class DeploymentOrchestrator {
 
   async prepareForBroadcast(id: string): Promise<DeploymentRequestEntity> {
     const deployment = await this.deploymentService.markReady(id);
+    const nonceLeaseId =
+      deployment.metadata && typeof deployment.metadata.nonceLeaseId === 'string'
+        ? deployment.metadata.nonceLeaseId
+        : 'unknown';
+    const reservedNonce =
+      deployment.metadata && typeof deployment.metadata.reservedNonce === 'number'
+        ? deployment.metadata.reservedNonce
+        : -1;
+    await this.deploymentCoordinator.markReadyForBroadcast(
+      deployment.id,
+      nonceLeaseId,
+      reservedNonce,
+    );
     await this.deploymentAuditService.record(deployment, 'deployment.ready', {
       currentStep: deployment.currentStep,
       signerKeyId: deployment.signerKeyId,
@@ -24,6 +37,7 @@ export class DeploymentOrchestrator {
   async recordBroadcast(id: string, txHash: string): Promise<DeploymentRequestEntity> {
     await this.deploymentCoordinator.markWorkerHeartbeat(id);
     const deployment = await this.deploymentService.recordBroadcastProgress(id, txHash);
+    await this.deploymentCoordinator.markBroadcastStarted(id, txHash);
     await this.deploymentAuditService.record(deployment, 'deployment.broadcasted', {
       txHash,
       currentStep: deployment.currentStep,
@@ -33,6 +47,7 @@ export class DeploymentOrchestrator {
 
   async recordConfirmation(id: string, blockNumber: number): Promise<DeploymentRequestEntity> {
     const confirming = await this.deploymentService.beginConfirmation(id, blockNumber);
+    await this.deploymentCoordinator.markConfirmationSeen(id, blockNumber);
     await this.deploymentAuditService.record(confirming, 'deployment.confirming', {
       blockNumber,
       currentStep: confirming.currentStep,

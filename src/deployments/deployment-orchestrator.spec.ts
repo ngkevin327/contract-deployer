@@ -2,6 +2,40 @@ import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentStatus } from './deployment-request.entity';
 
 describe('DeploymentOrchestrator', () => {
+  it('records ready snapshots before auditing prepared deployments', async () => {
+    const service = {
+      markReady: jest.fn().mockResolvedValue({
+        id: 'dep-33',
+        currentStep: 'await-broadcast',
+        signerKeyId: 'kms-key-1',
+        metadata: {
+          nonceLeaseId: 'lease-1',
+          reservedNonce: 4,
+        },
+      }),
+    } as any;
+    const auditService = {
+      record: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const coordinator = {
+      markReadyForBroadcast: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const orchestrator = new DeploymentOrchestrator(service, auditService, coordinator);
+
+    await expect(orchestrator.prepareForBroadcast('dep-33')).resolves.toMatchObject({
+      id: 'dep-33',
+      currentStep: 'await-broadcast',
+    });
+    expect(coordinator.markReadyForBroadcast).toHaveBeenCalledWith('dep-33', 'lease-1', 4);
+    expect(auditService.record).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'dep-33' }),
+      'deployment.ready',
+      expect.objectContaining({
+        signerKeyId: 'kms-key-1',
+      }),
+    );
+  });
+
   it('moves ready deployments into broadcasting before recording metadata', async () => {
     const service = {
       recordBroadcastProgress: jest.fn().mockResolvedValue({
@@ -15,6 +49,7 @@ describe('DeploymentOrchestrator', () => {
     } as any;
     const coordinator = {
       markWorkerHeartbeat: jest.fn().mockResolvedValue(undefined),
+      markBroadcastStarted: jest.fn().mockResolvedValue(undefined),
     } as any;
     const orchestrator = new DeploymentOrchestrator(service, auditService, coordinator);
 
@@ -23,6 +58,7 @@ describe('DeploymentOrchestrator', () => {
       currentStep: 'submitted-to-network',
     });
     expect(coordinator.markWorkerHeartbeat).toHaveBeenCalledWith('dep-44');
+    expect(coordinator.markBroadcastStarted).toHaveBeenCalledWith('dep-44', '0xbeef');
     expect(service.recordBroadcastProgress).toHaveBeenCalledWith('dep-44', '0xbeef');
     expect(auditService.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -60,12 +96,14 @@ describe('DeploymentOrchestrator', () => {
     } as any;
     const coordinator = {
       markWorkerHeartbeat: jest.fn().mockResolvedValue(undefined),
+      markConfirmationSeen: jest.fn().mockResolvedValue(undefined),
     } as any;
     const orchestrator = new DeploymentOrchestrator(service, auditService, coordinator);
 
     await expect(orchestrator.recordConfirmation('dep-55', 1234)).resolves.toMatchObject({
       status: DeploymentStatus.Succeeded,
     });
+    expect(coordinator.markConfirmationSeen).toHaveBeenCalledWith('dep-55', 1234);
     expect(service.beginConfirmation).toHaveBeenCalledWith('dep-55', 1234);
     expect(service.updateMetadata).toHaveBeenCalledWith(
       'dep-55',
