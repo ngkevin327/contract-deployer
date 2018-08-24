@@ -70,6 +70,11 @@ describe('DeploymentService', () => {
         gasPrice: '20',
         source: 'network-default',
       }),
+      tuneForRetry: jest.fn().mockReturnValue({
+        gasLimit: '242000',
+        gasPrice: '24',
+        source: 'retry-bump',
+      }),
     };
     kmsSigner = {
       signDeployment: jest.fn().mockResolvedValue({
@@ -202,6 +207,14 @@ describe('DeploymentService', () => {
     const deployment = {
       id: 'dep-4',
       status: DeploymentStatus.Failed,
+      environment: DeploymentEnvironment.Staging,
+      network: TargetNetwork.Rinkeby,
+      constructorArgs: {
+        owner: '0x123',
+      },
+      gasLimit: '220000',
+      gasPrice: '20',
+      metadata: null,
       attemptCount: 2,
       currentStep: 'failed',
       failureReason: 'rpc timeout',
@@ -213,7 +226,25 @@ describe('DeploymentService', () => {
       status: DeploymentStatus.Pending,
       currentStep: 'queued',
       failureReason: null,
+      gasLimit: '242000',
+      gasPrice: '24',
+      metadata: expect.objectContaining({
+        gasBudgetSource: 'retry-bump',
+        retryAttempt: 2,
+      }),
     });
+    expect(gasPolicy.tuneForRetry).toHaveBeenCalledWith(
+      TargetNetwork.Rinkeby,
+      DeploymentEnvironment.Staging,
+      2,
+      {
+        owner: '0x123',
+      },
+      {
+        gasLimit: '220000',
+        gasPrice: '20',
+      },
+    );
   });
 
   it('stores approver details for environments that require approval', async () => {

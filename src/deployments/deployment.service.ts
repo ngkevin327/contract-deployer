@@ -183,6 +183,24 @@ export class DeploymentService {
       DeploymentStatus.Pending,
       'queued',
     );
+    const retryBudget = this.gasPolicy.tuneForRetry(
+      deployment.network,
+      deployment.environment,
+      deployment.attemptCount,
+      deployment.constructorArgs || {},
+      {
+        gasLimit: deployment.gasLimit || '0',
+        gasPrice: deployment.gasPrice || '0',
+      },
+    );
+    retried.gasLimit = retryBudget.gasLimit;
+    retried.gasPrice = retryBudget.gasPrice;
+    retried.metadata = {
+      ...(retried.metadata || {}),
+      gasBudgetSource: retryBudget.source,
+      retriedAt: new Date().toISOString(),
+      retryAttempt: deployment.attemptCount,
+    };
 
     return this.deploymentRepository.save(retried);
   }
