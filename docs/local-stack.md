@@ -27,3 +27,10 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - Stop Redis during a request to inspect lock reacquisition behavior.
 - Restart PostgreSQL to verify startup failures are visible and fast.
 - Remove local RPC connectivity to exercise retry and rollback handling.
+
+## Recovery tuning
+
+- `STALE_VALIDATION_THRESHOLD_MS` controls how long validation work may sit idle before recovery marks it failed.
+- `STALE_READY_THRESHOLD_MS` covers requests that have reserved a nonce but have not yet started broadcasting.
+- `STALE_BROADCAST_THRESHOLD_MS` allows a longer window for chain submission and confirmation polling.
+- Redis status snapshots now preserve `claimed`, `ready`, `broadcasting`, and `confirmed` phases, so stale recovery can distinguish an idle worker from one that has already progressed.
