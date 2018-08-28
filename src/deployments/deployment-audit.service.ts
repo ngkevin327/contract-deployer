@@ -4,6 +4,14 @@ import { Repository } from 'typeorm';
 import { DeploymentAuditEntity } from './deployment-audit.entity';
 import { DeploymentRequestEntity } from './deployment-request.entity';
 
+const redactedKeys = [
+  'signerKeyId',
+  'signedTransactionHash',
+  'rawTransaction',
+  'kmsKeyArn',
+  'privateKey',
+];
+
 @Injectable()
 export class DeploymentAuditService {
   constructor(
@@ -19,11 +27,7 @@ export class DeploymentAuditService {
     const event = this.auditRepository.create({
       deploymentId: deployment.id,
       eventType,
-      payload: {
-        releaseId: deployment.releaseId,
-        status: deployment.status,
-        ...payload,
-      },
+      payload: this.buildPayload(deployment, payload),
     });
 
     return this.auditRepository.save(event);
@@ -35,5 +39,58 @@ export class DeploymentAuditService {
       order: { createdAt: 'DESC' },
       take: 25,
     });
+  }
+
+  private buildPayload(
+    deployment: DeploymentRequestEntity,
+    payload: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return {
+      releaseId: deployment.releaseId,
+      status: deployment.status,
+      environment: deployment.environment,
+      network: deployment.network,
+      currentStep: deployment.currentStep,
+      attemptCount: deployment.attemptCount,
+      metadata: this.sanitizeValue(deployment.metadata || {}),
+      ...this.sanitizeValue(payload),
+    };
+  }
+
+  private sanitizeValue(value: unknown): unknown {
+    if (Array.isArray(value)) {
+      return value.map((entry) => this.sanitizeValue(entry));
+    }
+
+    if (!value || typeof value !== 'object') {
+      return value;
+    }
+
+    return Object.keys(value as Record<string, unknown>).reduce<Record<string, unknown>>(
+      (sanitized, key) => {
+        const entry = (value as Record<string, unknown>)[key];
+
+        if (redactedKeys.includes(key)) {
+          sanitized[key] = '[redacted]';
+          return sanitized;
+        }
+
+        if (key === 'constructorArgs' && entry && typeof entry === 'object') {
+          sanitized[key] = this.summarizeConstructorArgs(entry as Record<string, unknown>);
+          return sanitized;
+        }
+
+        sanitized[key] = this.sanitizeValue(entry);
+        return sanitized;
+      },
+      {},
+    );
+  }
+
+  private summarizeConstructorArgs(args: Record<string, unknown>): Record<string, unknown> {
+    return {
+      keyCount: Object.keys(args).length,
+      keys: Object.keys(args).sort(),
+    };
   }
 }

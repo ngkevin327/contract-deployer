@@ -1,38 +1,105 @@
-import { Test } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DeploymentAuditEntity } from './deployment-audit.entity';
 import { DeploymentAuditService } from './deployment-audit.service';
 
 describe('DeploymentAuditService', () => {
-  it('records deployment events with release context', async () => {
-    const module = await Test.createTestingModule({
-      providers: [
-        DeploymentAuditService,
-        {
-          provide: getRepositoryToken(DeploymentAuditEntity),
-          useValue: {
-            create: jest.fn().mockImplementation((value) => value),
-            save: jest.fn().mockImplementation(async (value) => value),
-          },
-        },
-      ],
-    }).compile();
-    const service = module.get(DeploymentAuditService);
+  let repository: jest.Mocked<Repository<DeploymentAuditEntity>>;
+  let service: DeploymentAuditService;
 
+  beforeEach(() => {
+    repository = {
+      create: jest.fn().mockImplementation((value) => value),
+      save: jest.fn().mockImplementation(async (value) => value),
+      find: jest.fn(),
+    } as unknown as jest.Mocked<Repository<DeploymentAuditEntity>>;
+    service = new DeploymentAuditService(repository);
+  });
+
+  it('records deployment events with release context', async () => {
     await expect(
       service.record({
         id: 'dep-77',
         releaseId: 'rel-77',
         status: 'ready',
+        environment: 'staging',
+        network: 'rinkeby',
+        currentStep: 'await-broadcast',
+        attemptCount: 0,
+        metadata: {
+          signerAlgorithm: 'ECDSA_SHA_256',
+        },
       } as any, 'deployment.ready', { requestedBy: 'platform' }),
     ).resolves.toMatchObject({
       deploymentId: 'dep-77',
       eventType: 'deployment.ready',
       payload: expect.objectContaining({
         releaseId: 'rel-77',
+        environment: 'staging',
+        network: 'rinkeby',
         requestedBy: 'platform',
       }),
+    });
+  });
+
+  it('redacts signing material and summarizes constructor args', async () => {
+    await expect(
+      service.record({
+        id: 'dep-78',
+        releaseId: 'rel-78',
+        status: 'broadcasting',
+        environment: 'production',
+        network: 'mainnet',
+        currentStep: 'submitted-to-network',
+        attemptCount: 2,
+        metadata: {
+          signerKeyId: 'kms-key-2',
+          signedTransactionHash: '0xabc',
+          constructorArgs: {
+            owner: '0x1',
+            guardian: '0x2',
+          },
+        },
+      } as any, 'deployment.broadcasted', {
+        txHash: '0xbeef',
+        signerKeyId: 'kms-key-2',
+        nested: {
+          privateKey: 'secret',
+        },
+      }),
+    ).resolves.toMatchObject({
+      payload: expect.objectContaining({
+        metadata: {
+          signerKeyId: '[redacted]',
+          signedTransactionHash: '[redacted]',
+          constructorArgs: {
+            keyCount: 2,
+            keys: ['guardian', 'owner'],
+          },
+        },
+        signerKeyId: '[redacted]',
+        nested: {
+          privateKey: '[redacted]',
+        },
+      }),
+    });
+  });
+
+  it('lists recent audit events in descending order', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'audit-1',
+      },
+    ] as any);
+
+    await expect(service.listRecent('dep-99')).resolves.toEqual([
+      {
+        id: 'audit-1',
+      },
+    ]);
+    expect(repository.find).toHaveBeenCalledWith({
+      where: { deploymentId: 'dep-99' },
+      order: { createdAt: 'DESC' },
+      take: 25,
     });
   });
 });

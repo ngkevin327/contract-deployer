@@ -78,3 +78,9 @@ so retry and lease behavior can be inspected across restarts.
 - capture enough context for incident review without leaking key material
 - make operator workflows visible in logs and docs
 - evolve feature slices in small reviewable steps
+
+## Audit trail notes
+
+- audit events should preserve release, environment, network, and workflow state for incident review
+- signing identifiers and raw transaction material should be redacted before audit persistence
+- constructor arguments should be summarized rather than copied verbatim when they add more noise than signal
