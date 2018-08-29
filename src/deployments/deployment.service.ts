@@ -103,17 +103,21 @@ export class DeploymentService {
       DeploymentStatus.Ready,
       'await-broadcast',
     );
+    const nonceLeaseSeconds = this.configService.get<number>(
+      `network.${deployment.network}.reserveNonceLeaseSeconds`,
+    ) || 45;
 
     const lease = await this.nonceAllocator.reserve(
       deployment.id,
       deployment.requestedBy,
       deployment.network,
-      45,
+      nonceLeaseSeconds,
     );
     ready.metadata = {
       ...(ready.metadata || {}),
       nonceLeaseId: lease.id,
       reservedNonce: lease.nonce,
+      nonceLeaseExpiresAt: lease.expiresAt.toISOString(),
     };
     const signedTransaction = await this.kmsSigner.signDeployment(
       ready,
@@ -200,6 +204,10 @@ export class DeploymentService {
       gasBudgetSource: retryBudget.source,
       retriedAt: new Date().toISOString(),
       retryAttempt: deployment.attemptCount,
+      previousNonceLeaseId:
+        deployment.metadata && typeof deployment.metadata.nonceLeaseId === 'string'
+          ? deployment.metadata.nonceLeaseId
+          : undefined,
     };
 
     return this.deploymentRepository.save(retried);

@@ -31,6 +31,18 @@ describe('DeploymentService', () => {
           return 4;
         }
 
+        if (key === 'network.mainnet.reserveNonceLeaseSeconds') {
+          return 60;
+        }
+
+        if (key === 'network.rinkeby.reserveNonceLeaseSeconds') {
+          return 45;
+        }
+
+        if (key === 'network.kovan.reserveNonceLeaseSeconds') {
+          return 50;
+        }
+
         if (key === 'environmentPolicy.development') {
           return {
             allowMainnet: false,
@@ -87,6 +99,7 @@ describe('DeploymentService', () => {
       reserve: jest.fn().mockResolvedValue({
         id: 'lease-1',
         nonce: 11,
+        expiresAt: new Date('2018-08-29T10:20:00-05:00'),
       }),
       releaseByDeploymentId: jest.fn().mockResolvedValue(undefined),
     };
@@ -182,7 +195,16 @@ describe('DeploymentService', () => {
       status: DeploymentStatus.Ready,
       currentStep: 'await-broadcast',
       signerKeyId: 'kms-key-1',
+      metadata: expect.objectContaining({
+        nonceLeaseExpiresAt: '2018-08-29T15:20:00.000Z',
+      }),
     });
+    expect(nonceAllocator.reserve).toHaveBeenCalledWith(
+      'dep-2b',
+      'platform-release',
+      TargetNetwork.Mainnet,
+      60,
+    );
   });
 
   it('records the failure reason when a deployment fails', async () => {

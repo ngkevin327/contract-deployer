@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { TargetNetwork } from './dto/create-deployment-request.dto';
 import { NonceLeaseEntity } from './nonce-lease.entity';
 
@@ -17,17 +17,10 @@ export class NonceAllocator {
     network: TargetNetwork,
     leaseSeconds: number,
   ): Promise<NonceLeaseEntity> {
-    const activeLease = await this.nonceLeaseRepository.findOne({
-      where: {
-        walletAddress,
-        network,
-        released: false,
-      },
-      order: {
-        nonce: 'DESC',
-      },
-    });
-    const nextNonce = activeLease ? activeLease.nonce + 1 : 0;
+    await this.releaseExpiredLeases(walletAddress, network);
+
+    const activeLease = await this.findLatestActiveLease(walletAddress, network);
+    const nextNonce = activeLease ? activeLease.nonce + 1 : await this.findStartingNonce(walletAddress, network);
     const expiresAt = new Date(Date.now() + (leaseSeconds * 1000));
     const lease = this.nonceLeaseRepository.create({
       deploymentId,
@@ -47,5 +40,50 @@ export class NonceAllocator {
 
   async releaseByDeploymentId(deploymentId: string): Promise<void> {
     await this.nonceLeaseRepository.update({ deploymentId, released: false }, { released: true });
+  }
+
+  async releaseExpiredLeases(walletAddress: string, network: TargetNetwork): Promise<void> {
+    await this.nonceLeaseRepository.update({
+      walletAddress,
+      network,
+      released: false,
+      expiresAt: LessThanOrEqual(new Date()),
+    }, {
+      released: true,
+    });
+  }
+
+  async findLatestActiveLease(
+    walletAddress: string,
+    network: TargetNetwork,
+  ): Promise<NonceLeaseEntity | undefined> {
+    return this.nonceLeaseRepository.findOne({
+      where: {
+        walletAddress,
+        network,
+        released: false,
+        expiresAt: MoreThan(new Date()),
+      },
+      order: {
+        nonce: 'DESC',
+      },
+    });
+  }
+
+  private async findStartingNonce(
+    walletAddress: string,
+    network: TargetNetwork,
+  ): Promise<number> {
+    const latestLease = await this.nonceLeaseRepository.findOne({
+      where: {
+        walletAddress,
+        network,
+      },
+      order: {
+        nonce: 'DESC',
+      },
+    });
+
+    return latestLease ? latestLease.nonce + 1 : 0;
   }
 }
