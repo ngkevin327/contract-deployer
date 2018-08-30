@@ -91,8 +91,9 @@ describe('DeploymentService', () => {
     kmsSigner = {
       signDeployment: jest.fn().mockResolvedValue({
         txHash: '0xabc',
-        signerKeyId: 'kms-key-1',
+        signerKeyId: 'alias/deployments-production-mainnet',
         algorithm: 'ECDSA_SHA_256',
+        digestInput: '{"deploymentId":"dep-2b"}',
       }),
     };
     nonceAllocator = {
@@ -194,9 +195,10 @@ describe('DeploymentService', () => {
     await expect(service.markReady('dep-2b')).resolves.toMatchObject({
       status: DeploymentStatus.Ready,
       currentStep: 'await-broadcast',
-      signerKeyId: 'kms-key-1',
+      signerKeyId: 'alias/deployments-production-mainnet',
       metadata: expect.objectContaining({
         nonceLeaseExpiresAt: '2018-08-29T15:20:00.000Z',
+        signerAlgorithm: 'ECDSA_SHA_256',
       }),
     });
     expect(nonceAllocator.reserve).toHaveBeenCalledWith(

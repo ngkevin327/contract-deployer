@@ -84,3 +84,9 @@ so retry and lease behavior can be inspected across restarts.
 - audit events should preserve release, environment, network, and workflow state for incident review
 - signing identifiers and raw transaction material should be redacted before audit persistence
 - constructor arguments should be summarized rather than copied verbatim when they add more noise than signal
+
+## Signing notes
+
+- KMS signing aliases should distinguish environment and network tier so testnet activity cannot silently share mainnet key routing
+- the signing digest should include release, network, gas budget, and constructor argument shape to make repeated requests easier to trace
+- services should persist only the signer alias and transaction hash, not the raw signed payload
