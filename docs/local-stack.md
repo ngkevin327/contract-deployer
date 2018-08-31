@@ -34,3 +34,9 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - `STALE_READY_THRESHOLD_MS` covers requests that have reserved a nonce but have not yet started broadcasting.
 - `STALE_BROADCAST_THRESHOLD_MS` allows a longer window for chain submission and confirmation polling.
 - Redis status snapshots now preserve `claimed`, `ready`, `broadcasting`, and `confirmed` phases, so stale recovery can distinguish an idle worker from one that has already progressed.
+
+## Rollback drills
+
+- failures after approval should keep enough context to notify the approval chain about what was rolled back
+- failures after broadcast should clear Redis snapshot state so the next retry does not inherit stale phase markers
+- repeated failures should capture gas and retry context in the rollback plan so operators can tell whether the system is escalating correctly

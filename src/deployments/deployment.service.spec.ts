@@ -212,10 +212,20 @@ describe('DeploymentService', () => {
   it('records the failure reason when a deployment fails', async () => {
     const deployment = {
       id: 'dep-3',
+      releaseId: 'rel-3',
+      requestedBy: 'platform-release',
+      environment: DeploymentEnvironment.Staging,
+      network: TargetNetwork.Rinkeby,
       status: DeploymentStatus.Ready,
       attemptCount: 0,
       currentStep: 'await-broadcast',
       failureReason: null,
+      metadata: {
+        approvalStatus: 'approved',
+        nonceLeaseId: 'lease-3',
+        reservedNonce: 8,
+      },
+      approvedBy: 'release-manager',
     } as DeploymentRequestEntity;
     repository.findOne.mockResolvedValue(deployment);
     repository.save.mockImplementation(async (value) => value);
@@ -224,6 +234,11 @@ describe('DeploymentService', () => {
       status: DeploymentStatus.Failed,
       failureReason: 'gas estimate rejected',
       attemptCount: 1,
+      rollbackPlan: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'release-nonce-lease',
+        }),
+      ]),
     });
   });
 
