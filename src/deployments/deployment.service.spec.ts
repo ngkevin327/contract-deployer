@@ -350,4 +350,62 @@ describe('DeploymentService', () => {
       }),
     });
   });
+
+  it('lists recent requests without failed deployments by default', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-10',
+        status: DeploymentStatus.Succeeded,
+        createdAt: new Date('2018-08-31T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-11',
+        status: DeploymentStatus.Failed,
+        createdAt: new Date('2018-08-30T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-12',
+        status: DeploymentStatus.Pending,
+        createdAt: new Date('2018-08-29T09:00:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.listRequests()).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-10',
+      }),
+      expect.objectContaining({
+        id: 'dep-12',
+      }),
+    ]);
+    expect(repository.find).toHaveBeenCalledWith({
+      where: {},
+      order: {
+        createdAt: 'DESC',
+      },
+      take: 50,
+    });
+  });
+
+  it('passes status and caller filters into request listing', async () => {
+    repository.find.mockResolvedValue([] as DeploymentRequestEntity[]);
+
+    await service.listRequests({
+      status: DeploymentStatus.Ready,
+      requestedBy: 'release-operator',
+      includeFailures: true,
+      limit: 200,
+    });
+
+    expect(repository.find).toHaveBeenCalledWith({
+      where: {
+        status: DeploymentStatus.Ready,
+        requestedBy: 'release-operator',
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+      take: 100,
+    });
+  });
 });

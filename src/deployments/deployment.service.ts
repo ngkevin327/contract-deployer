@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
 import { DeploymentEnvironment, TargetNetwork } from './dto/create-deployment-request.dto';
+import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
@@ -72,13 +73,47 @@ export class DeploymentService {
     return deployment;
   }
 
-  async listRequests(): Promise<DeploymentRequestEntity[]> {
-    return this.deploymentRepository.find({
+  async listRequests(query: ListDeploymentsQuery = {}): Promise<DeploymentRequestEntity[]> {
+    const take = this.normalizeListLimit(query.limit);
+    const where: Partial<DeploymentRequestEntity> = {};
+
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (query.environment) {
+      where.environment = query.environment;
+    }
+
+    if (query.network) {
+      where.network = query.network;
+    }
+
+    if (query.requestedBy) {
+      where.requestedBy = query.requestedBy;
+    }
+
+    if (query.releaseId) {
+      where.releaseId = query.releaseId;
+    }
+
+    if (query.contractName) {
+      where.contractName = query.contractName;
+    }
+
+    const deployments = await this.deploymentRepository.find({
+      where,
       order: {
         createdAt: 'DESC',
       },
-      take: 50,
+      take,
     });
+
+    if (query.includeFailures) {
+      return deployments;
+    }
+
+    return deployments.filter((deployment) => deployment.status !== DeploymentStatus.Failed);
   }
 
   async markReady(id: string): Promise<DeploymentRequestEntity> {
@@ -314,5 +349,13 @@ export class DeploymentService {
       auditBroadcasts: false,
       allowConcurrentDeployments: true,
     };
+  }
+
+  private normalizeListLimit(limit?: number): number {
+    if (!limit || limit < 1) {
+      return 50;
+    }
+
+    return Math.min(limit, 100);
   }
 }

@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
+import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
 import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentService } from './deployment.service';
 
@@ -21,8 +22,15 @@ export class DeploymentController {
   }
 
   @Get()
-  list() {
-    return this.deploymentService.listRequests();
+  list(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.listRequests({
+      ...query,
+      includeFailures: query.includeFailures === true || query.includeFailures === 'true' as any,
+      limit:
+        typeof query.limit === 'string'
+          ? Number(query.limit)
+          : query.limit,
+    });
   }
 
   @Post(':id/approve/:approvedBy')
