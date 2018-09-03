@@ -6,6 +6,7 @@ import { DeploymentAuditService } from './deployment-audit.service';
 import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentRequestEntity } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
+import { DeploymentWorker } from './deployment-worker';
 import { GasPolicy } from './gas-policy';
 import { NonceLeaseEntity } from './nonce-lease.entity';
 import { NonceAllocator } from './nonce-allocator';
@@ -19,6 +20,7 @@ import { StaleDeploymentRecovery } from './stale-deployment-recovery';
   controllers: [DeploymentController],
   providers: [
     DeploymentService,
+    DeploymentWorker,
     DeploymentAuditService,
     DeploymentOrchestrator,
     GasPolicy,

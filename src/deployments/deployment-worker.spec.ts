@@ -1,0 +1,91 @@
+import { DeploymentWorker } from './deployment-worker';
+import { DeploymentStatus } from './deployment-request.entity';
+
+describe('DeploymentWorker', () => {
+  it('drains pending deployments up to configured concurrency', async () => {
+    const deploymentService = {
+      listRequests: jest.fn().mockResolvedValue([
+        {
+          id: 'dep-101',
+          status: DeploymentStatus.Pending,
+        },
+        {
+          id: 'dep-102',
+          status: DeploymentStatus.Pending,
+        },
+      ]),
+    } as any;
+    const orchestrator = {
+      prepareForBroadcast: jest.fn().mockResolvedValue(undefined),
+      failDeployment: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const configService = {
+      get: jest.fn().mockImplementation((key: string) => {
+        if (key === 'runtime.workerConcurrency') {
+          return 2;
+        }
+
+        return undefined;
+      }),
+    } as any;
+    const worker = new DeploymentWorker(deploymentService, orchestrator, configService);
+
+    await expect(worker.drainPendingQueue()).resolves.toBe(2);
+    expect(deploymentService.listRequests).toHaveBeenCalledWith({
+      status: DeploymentStatus.Pending,
+      includeFailures: true,
+      limit: 2,
+    });
+    expect(orchestrator.prepareForBroadcast).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips non-pending deployments', async () => {
+    const worker = new DeploymentWorker(
+      {
+        listRequests: jest.fn(),
+      } as any,
+      {
+        prepareForBroadcast: jest.fn(),
+        failDeployment: jest.fn(),
+      } as any,
+      {
+        get: jest.fn(),
+      } as any,
+    );
+
+    await expect(
+      worker.processDeployment({
+        id: 'dep-103',
+        status: DeploymentStatus.Ready,
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it('marks deployments failed when preparation raises an error', async () => {
+    const deploymentService = {
+      listRequests: jest.fn(),
+    } as any;
+    const orchestrator = {
+      prepareForBroadcast: jest.fn().mockRejectedValue(new Error('approval still pending')),
+      failDeployment: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const worker = new DeploymentWorker(
+      deploymentService,
+      orchestrator,
+      {
+        get: jest.fn(),
+      } as any,
+    );
+
+    await expect(
+      worker.processDeployment({
+        id: 'dep-104',
+        status: DeploymentStatus.Pending,
+      }),
+    ).resolves.toBe(false);
+    expect(orchestrator.failDeployment).toHaveBeenCalledWith(
+      'dep-104',
+      'approval still pending',
+    );
+  });
+});
