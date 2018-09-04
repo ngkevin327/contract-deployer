@@ -23,9 +23,13 @@ export class DeploymentController {
 
   @Get()
   list(@Query() query: ListDeploymentsQuery) {
+    const includeFailures =
+      query.includeFailures === true ||
+      String(query.includeFailures).toLowerCase() === 'true';
+
     return this.deploymentService.listRequests({
       ...query,
-      includeFailures: query.includeFailures === true || query.includeFailures === 'true' as any,
+      includeFailures,
       limit:
         typeof query.limit === 'string'
           ? Number(query.limit)
@@ -34,8 +38,12 @@ export class DeploymentController {
   }
 
   @Post(':id/approve/:approvedBy')
-  approve(@Param('id') id: string, @Param('approvedBy') approvedBy: string) {
-    return this.deploymentService.approveRequest(id, approvedBy);
+  approve(
+    @Param('id') id: string,
+    @Param('approvedBy') approvedBy: string,
+    @Body('overrideReason') overrideReason?: string,
+  ) {
+    return this.deploymentService.approveRequest(id, approvedBy, overrideReason);
   }
 
   @Post(':id/prepare')

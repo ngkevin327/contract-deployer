@@ -50,6 +50,7 @@ describe('DeploymentService', () => {
             rollbackOnFailure: false,
             auditBroadcasts: false,
             allowConcurrentDeployments: true,
+            approvalWindowMinutes: 15,
           };
         }
 
@@ -60,6 +61,7 @@ describe('DeploymentService', () => {
             rollbackOnFailure: true,
             auditBroadcasts: true,
             allowConcurrentDeployments: true,
+            approvalWindowMinutes: 45,
           };
         }
 
@@ -70,6 +72,7 @@ describe('DeploymentService', () => {
             rollbackOnFailure: true,
             auditBroadcasts: true,
             allowConcurrentDeployments: false,
+            approvalWindowMinutes: 20,
           };
         }
 
@@ -142,6 +145,7 @@ describe('DeploymentService', () => {
     await expect(service.createRequest(input)).resolves.toMatchObject({
       id: 'dep-1',
       status: DeploymentStatus.Pending,
+      approvalExpiresAt: expect.any(Date),
       metadata: {
         approvalStatus: 'pending',
       },
@@ -292,6 +296,8 @@ describe('DeploymentService', () => {
       environment: DeploymentEnvironment.Staging,
       approvedAt: null,
       approvedBy: null,
+      approvalExpiresAt: new Date('2018-09-04T10:00:00-05:00'),
+      approvalOverrideReason: null,
       metadata: {
         approvalStatus: 'pending',
       },
@@ -299,12 +305,39 @@ describe('DeploymentService', () => {
     repository.findOne.mockResolvedValue(deployment);
     repository.save.mockImplementation(async (value) => value as DeploymentRequestEntity);
 
-    await expect(service.approveRequest('dep-6', 'release-manager')).resolves.toMatchObject({
+    await expect(
+      service.approveRequest('dep-6', 'release-manager', 'release director requested manual bypass'),
+    ).resolves.toMatchObject({
       approvedBy: 'release-manager',
+      approvalOverrideReason: 'release director requested manual bypass',
       metadata: {
         approvalStatus: 'approved',
+        approvedWithOverride: true,
       },
     });
+  });
+
+  it('rejects approvals after the window expires', async () => {
+    const deployment = {
+      id: 'dep-6b',
+      environment: DeploymentEnvironment.Production,
+      approvedAt: null,
+      approvedBy: null,
+      approvalExpiresAt: new Date('2018-09-03T08:30:00-05:00'),
+      metadata: {
+        approvalStatus: 'pending',
+      },
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+
+    const realNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-03T08:40:00-05:00').getTime());
+
+    await expect(service.approveRequest('dep-6b', 'release-manager')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+
+    Date.now = realNow;
   });
 
   it('moves ready deployments into broadcasting when a tx hash is recorded', async () => {

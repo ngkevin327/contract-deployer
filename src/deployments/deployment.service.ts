@@ -19,6 +19,7 @@ interface EnvironmentPolicy {
   rollbackOnFailure: boolean;
   auditBroadcasts: boolean;
   allowConcurrentDeployments: boolean;
+  approvalWindowMinutes?: number;
 }
 
 @Injectable()
@@ -46,6 +47,7 @@ export class DeploymentService {
     );
     const now = new Date();
     const needsApproval = this.requiresManualApproval(request.environment);
+    const approvalWindowMinutes = this.getApprovalWindowMinutes(request.environment);
     const entity = this.deploymentRepository.create({
       ...request,
       status: DeploymentStatus.Pending,
@@ -56,8 +58,12 @@ export class DeploymentService {
       gasLimit: gasBudget.gasLimit,
       gasPrice: gasBudget.gasPrice,
       approvalRequestedAt: needsApproval ? now : null,
+      approvalExpiresAt: needsApproval
+        ? new Date(now.getTime() + approvalWindowMinutes * 60000)
+        : null,
       approvedAt: null,
       approvedBy: null,
+      approvalOverrideReason: null,
     });
 
     return this.deploymentRepository.save(entity);
@@ -168,7 +174,11 @@ export class DeploymentService {
     return this.deploymentRepository.save(ready);
   }
 
-  async approveRequest(id: string, approvedBy: string): Promise<DeploymentRequestEntity> {
+  async approveRequest(
+    id: string,
+    approvedBy: string,
+    overrideReason?: string,
+  ): Promise<DeploymentRequestEntity> {
     const deployment = await this.getRequestById(id);
 
     if (!this.requiresManualApproval(deployment.environment)) {
@@ -183,11 +193,18 @@ export class DeploymentService {
       return deployment;
     }
 
+    if (deployment.approvalExpiresAt && deployment.approvalExpiresAt.getTime() < Date.now()) {
+      throw new BadRequestException(`Deployment ${deployment.id} approval window expired`);
+    }
+
     deployment.approvedAt = new Date();
     deployment.approvedBy = approvedBy;
+    deployment.approvalOverrideReason = overrideReason || null;
     deployment.metadata = {
       ...(deployment.metadata || {}),
       approvalStatus: 'approved',
+      approvalWindowMinutes: this.getApprovalWindowMinutes(deployment.environment),
+      approvedWithOverride: Boolean(overrideReason),
     };
 
     return this.deploymentRepository.save(deployment);
@@ -322,6 +339,16 @@ export class DeploymentService {
     return this.getEnvironmentPolicy(environment).requireManualApproval;
   }
 
+  private getApprovalWindowMinutes(environment: DeploymentEnvironment): number {
+    const configured = this.getEnvironmentPolicy(environment).approvalWindowMinutes;
+
+    if (!configured || configured < 5) {
+      return 30;
+    }
+
+    return configured;
+  }
+
   private assertNetworkAllowed(
     environment: DeploymentEnvironment,
     network: TargetNetwork,
@@ -348,6 +375,7 @@ export class DeploymentService {
       rollbackOnFailure: false,
       auditBroadcasts: false,
       allowConcurrentDeployments: true,
+      approvalWindowMinutes: 30,
     };
   }
 
