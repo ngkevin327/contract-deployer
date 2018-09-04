@@ -43,7 +43,7 @@ export class DeploymentWorker {
     }
 
     try {
-      await this.deploymentOrchestrator.prepareForBroadcast(deployment.id);
+      await this.runWithRetry(deployment.id);
       this.logger.log(`Prepared deployment ${deployment.id} for broadcast`);
       return true;
     } catch (error) {
@@ -52,5 +52,33 @@ export class DeploymentWorker {
       this.logger.warn(`Marked deployment ${deployment.id} as failed: ${message}`);
       return false;
     }
+  }
+
+  private async runWithRetry(deploymentId: string): Promise<void> {
+    const retryLimit = this.configService.get<number>('runtime.workerRetryLimit') || 3;
+    const retryDelayMs = this.configService.get<number>('runtime.workerRetryDelayMs') || 2500;
+
+    for (let attempt = 1; attempt <= retryLimit; attempt += 1) {
+      try {
+        await this.deploymentOrchestrator.prepareForBroadcast(deploymentId);
+        return;
+      } catch (error) {
+        if (attempt === retryLimit) {
+          throw error;
+        }
+
+        const message = error instanceof Error ? error.message : 'unknown worker retry failure';
+        this.logger.warn(
+          `Retrying deployment ${deploymentId} after prepare failure on attempt ${attempt}: ${message}`,
+        );
+        await this.wait(retryDelayMs * attempt);
+      }
+    }
+  }
+
+  private wait(delayMs: number): Promise<void> {
+    return new Promise((resolve) => {
+      setTimeout(resolve, delayMs);
+    });
   }
 }

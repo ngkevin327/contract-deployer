@@ -12,13 +12,21 @@ async function bootstrap(): Promise<void> {
   const pollIntervalMs = process.env.WORKER_POLL_INTERVAL_MS
     ? Number(process.env.WORKER_POLL_INTERVAL_MS)
     : 15000;
+  let draining = false;
 
   const drain = async () => {
+    if (draining) {
+      logger.warn('Skipping worker poll while previous run is still draining');
+      return;
+    }
+
+    draining = true;
     const processed = await worker.drainPendingQueue();
 
     if (processed > 0) {
       logger.log(`Processed ${processed} deployment request(s)`);
     }
+    draining = false;
   };
 
   await drain();
