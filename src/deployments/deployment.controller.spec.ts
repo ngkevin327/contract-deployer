@@ -11,7 +11,13 @@ describe('DeploymentController', () => {
     const orchestrator = {
       prepareForBroadcast: jest.fn(),
     } as any;
-    const controller = new DeploymentController(deploymentService, orchestrator);
+    const controller = new DeploymentController(
+      deploymentService,
+      {
+        listRecent: jest.fn(),
+      } as any,
+      orchestrator,
+    );
 
     await controller.list({
       requestedBy: 'release-operator',
@@ -38,6 +44,9 @@ describe('DeploymentController', () => {
     const controller = new DeploymentController(
       deploymentService,
       {
+        listRecent: jest.fn(),
+      } as any,
+      {
         prepareForBroadcast: jest.fn(),
       } as any,
     );
@@ -56,5 +65,37 @@ describe('DeploymentController', () => {
       'release-manager',
       'vpn outage required override approval',
     );
+  });
+
+  it('returns recent audit events for a deployment', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      listRequests: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const auditService = {
+      listRecent: jest.fn().mockResolvedValue([
+        {
+          id: 'audit-1',
+          eventType: 'deployment.ready',
+        },
+      ]),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      auditService,
+      {
+        prepareForBroadcast: jest.fn(),
+      } as any,
+    );
+
+    await expect(controller.audit('dep-88', '50')).resolves.toEqual([
+      {
+        id: 'audit-1',
+        eventType: 'deployment.ready',
+      },
+    ]);
+    expect(auditService.listRecent).toHaveBeenCalledWith('dep-88', 50);
   });
 });

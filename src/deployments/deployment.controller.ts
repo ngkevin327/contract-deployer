@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
 import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
+import { DeploymentAuditService } from './deployment-audit.service';
 import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentService } from './deployment.service';
 
@@ -8,6 +9,7 @@ import { DeploymentService } from './deployment.service';
 export class DeploymentController {
   constructor(
     private readonly deploymentService: DeploymentService,
+    private readonly deploymentAuditService: DeploymentAuditService,
     private readonly deploymentOrchestrator: DeploymentOrchestrator,
   ) {}
 
@@ -49,5 +51,13 @@ export class DeploymentController {
   @Post(':id/prepare')
   prepare(@Param('id') id: string) {
     return this.deploymentOrchestrator.prepareForBroadcast(id);
+  }
+
+  @Get(':id/audit')
+  audit(@Param('id') id: string, @Query('limit') limit?: string) {
+    return this.deploymentAuditService.listRecent(
+      id,
+      limit ? Number(limit) : undefined,
+    );
   }
 }

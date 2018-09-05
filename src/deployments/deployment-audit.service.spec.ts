@@ -102,4 +102,38 @@ describe('DeploymentAuditService', () => {
       take: 25,
     });
   });
+
+  it('keeps the newest deployment audit entries first when multiple rows exist', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'audit-2',
+        createdAt: new Date('2018-09-05T09:00:00-05:00'),
+      },
+      {
+        id: 'audit-1',
+        createdAt: new Date('2018-09-05T08:30:00-05:00'),
+      },
+    ] as any);
+
+    await expect(service.listRecent('dep-100')).resolves.toEqual([
+      expect.objectContaining({
+        id: 'audit-2',
+      }),
+      expect.objectContaining({
+        id: 'audit-1',
+      }),
+    ]);
+  });
+
+  it('caps audit pagination requests to a sane limit', async () => {
+    repository.find.mockResolvedValue([] as any);
+
+    await service.listRecent('dep-101', 500);
+
+    expect(repository.find).toHaveBeenCalledWith({
+      where: { deploymentId: 'dep-101' },
+      order: { createdAt: 'DESC' },
+      take: 100,
+    });
+  });
 });

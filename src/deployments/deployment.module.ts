@@ -30,6 +30,11 @@ import { StaleDeploymentRecovery } from './stale-deployment-recovery';
     RollbackPlanBuilder,
     StaleDeploymentRecovery,
   ],
-  exports: [DeploymentService, DeploymentAuditService, RedisDeploymentCoordinator, StaleDeploymentRecovery],
+  exports: [
+    DeploymentService,
+    DeploymentAuditService,
+    RedisDeploymentCoordinator,
+    StaleDeploymentRecovery,
+  ],
 })
 export class DeploymentModule {}

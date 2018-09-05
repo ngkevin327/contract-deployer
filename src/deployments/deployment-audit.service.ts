@@ -33,11 +33,14 @@ export class DeploymentAuditService {
     return this.auditRepository.save(event);
   }
 
-  async listRecent(deploymentId: string): Promise<DeploymentAuditEntity[]> {
+  async listRecent(
+    deploymentId: string,
+    limit = 25,
+  ): Promise<DeploymentAuditEntity[]> {
     return this.auditRepository.find({
       where: { deploymentId },
       order: { createdAt: 'DESC' },
-      take: 25,
+      take: this.normalizeLimit(limit),
     });
   }
 
@@ -92,5 +95,13 @@ export class DeploymentAuditService {
       keyCount: Object.keys(args).length,
       keys: Object.keys(args).sort(),
     };
+  }
+
+  private normalizeLimit(limit: number): number {
+    if (!limit || limit < 1) {
+      return 25;
+    }
+
+    return Math.min(limit, 100);
   }
 }
