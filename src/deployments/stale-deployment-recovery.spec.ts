@@ -108,6 +108,41 @@ describe('StaleDeploymentRecovery', () => {
     expect(deploymentOrchestrator.failDeployment).not.toHaveBeenCalled();
   });
 
+  it('fails ready deployments after a stale claim heartbeat finally expires', async () => {
+    const deploymentService = {
+      getRequestById: jest.fn().mockResolvedValue({
+        id: 'dep-90b',
+        status: DeploymentStatus.Ready,
+      }),
+    };
+    const deploymentOrchestrator = {
+      failDeployment: jest.fn().mockResolvedValue({
+        id: 'dep-90b',
+        status: DeploymentStatus.Failed,
+        failureReason: 'stale ready claim heartbeat exceeded 90000ms recovery threshold',
+      }),
+    };
+    const coordinator = {
+      readBroadcastHeartbeat: jest.fn().mockResolvedValue(Date.now() - 120000),
+      snapshot: jest.fn().mockResolvedValue({ phase: 'claimed' }),
+      releaseBroadcastWindow: jest.fn().mockResolvedValue(undefined),
+    };
+    const recovery = new StaleDeploymentRecovery(
+      deploymentService as any,
+      deploymentOrchestrator as any,
+      coordinator as any,
+      configService as any,
+    );
+
+    await expect(recovery.recover('dep-90b')).resolves.toMatchObject({
+      status: DeploymentStatus.Failed,
+    });
+    expect(deploymentOrchestrator.failDeployment).toHaveBeenCalledWith(
+      'dep-90b',
+      'stale ready claim heartbeat exceeded 90000ms recovery threshold',
+    );
+  });
+
   it('allows a recent confirmation snapshot to suppress stale broadcast recovery', async () => {
     const deploymentService = {
       getRequestById: jest.fn().mockResolvedValue({
@@ -134,6 +169,37 @@ describe('StaleDeploymentRecovery', () => {
     );
 
     await expect(recovery.recover('dep-91')).resolves.toMatchObject({
+      status: DeploymentStatus.Broadcasting,
+    });
+    expect(deploymentOrchestrator.failDeployment).not.toHaveBeenCalled();
+  });
+
+  it('keeps broadcasts active when the network submit snapshot is still fresh', async () => {
+    const deploymentService = {
+      getRequestById: jest.fn().mockResolvedValue({
+        id: 'dep-92',
+        status: DeploymentStatus.Broadcasting,
+      }),
+    };
+    const deploymentOrchestrator = {
+      failDeployment: jest.fn(),
+    };
+    const coordinator = {
+      readBroadcastHeartbeat: jest.fn().mockResolvedValue(null),
+      snapshot: jest.fn().mockResolvedValue({
+        phase: 'broadcasting',
+        broadcastedAt: Date.now() - 30000,
+      }),
+      releaseBroadcastWindow: jest.fn(),
+    };
+    const recovery = new StaleDeploymentRecovery(
+      deploymentService as any,
+      deploymentOrchestrator as any,
+      coordinator as any,
+      configService as any,
+    );
+
+    await expect(recovery.recover('dep-92')).resolves.toMatchObject({
       status: DeploymentStatus.Broadcasting,
     });
     expect(deploymentOrchestrator.failDeployment).not.toHaveBeenCalled();

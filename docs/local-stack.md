@@ -34,6 +34,8 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - `STALE_READY_THRESHOLD_MS` covers requests that have reserved a nonce but have not yet started broadcasting.
 - `STALE_BROADCAST_THRESHOLD_MS` allows a longer window for chain submission and confirmation polling.
 - Redis status snapshots now preserve `claimed`, `ready`, `broadcasting`, and `confirmed` phases, so stale recovery can distinguish an idle worker from one that has already progressed.
+- Ready requests with a fresh `claimed` snapshot are now treated as active while a worker is still warming up, but once the claim heartbeat ages out they fail normally.
+- Broadcasting requests can also stay live briefly from a recent `broadcastedAt` snapshot, even if the last worker heartbeat falls behind during network submission.
 
 ## Rollback drills
 

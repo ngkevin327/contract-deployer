@@ -5,6 +5,11 @@ import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.
 import { DeploymentService } from './deployment.service';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 
+interface RecoveryWindow {
+  threshold: number;
+  reason: string;
+}
+
 @Injectable()
 export class StaleDeploymentRecovery {
   constructor(
@@ -23,13 +28,13 @@ export class StaleDeploymentRecovery {
 
     const heartbeat = await this.deploymentCoordinator.readBroadcastHeartbeat(deployment.id);
     const snapshot = await this.deploymentCoordinator.snapshot(deployment.id);
-    const threshold = this.getThresholdForStatus(deployment.status);
+    const recoveryWindow = this.getRecoveryWindow(deployment.status, snapshot.phase);
 
-    if (heartbeat && (Date.now() - heartbeat) < threshold) {
+    if (heartbeat && (Date.now() - heartbeat) < recoveryWindow.threshold) {
       return deployment;
     }
 
-    if (deployment.status === DeploymentStatus.Ready && snapshot.phase === 'claimed') {
+    if (this.isClaimStillFresh(deployment.status, snapshot.phase, heartbeat, recoveryWindow.threshold)) {
       return deployment;
     }
 
@@ -37,7 +42,16 @@ export class StaleDeploymentRecovery {
       deployment.status === DeploymentStatus.Broadcasting &&
       snapshot.phase === 'confirmed' &&
       typeof snapshot.confirmedAt === 'number' &&
-      (Date.now() - snapshot.confirmedAt) < threshold
+      (Date.now() - snapshot.confirmedAt) < recoveryWindow.threshold
+    ) {
+      return deployment;
+    }
+
+    if (
+      deployment.status === DeploymentStatus.Broadcasting &&
+      snapshot.phase === 'broadcasting' &&
+      typeof snapshot.broadcastedAt === 'number' &&
+      (Date.now() - snapshot.broadcastedAt) < recoveryWindow.threshold
     ) {
       return deployment;
     }
@@ -45,7 +59,7 @@ export class StaleDeploymentRecovery {
     await this.deploymentCoordinator.releaseBroadcastWindow(deployment.id);
     return this.deploymentOrchestrator.failDeployment(
       deployment.id,
-      `stale ${deployment.status} heartbeat exceeded ${threshold}ms recovery threshold`,
+      `stale ${deployment.status} ${recoveryWindow.reason} exceeded ${recoveryWindow.threshold}ms recovery threshold`,
     );
   }
 
@@ -59,15 +73,46 @@ export class StaleDeploymentRecovery {
     return recovered;
   }
 
-  private getThresholdForStatus(status: DeploymentStatus): number {
+  private getRecoveryWindow(
+    status: DeploymentStatus,
+    phase?: string,
+  ): RecoveryWindow {
     if (status === DeploymentStatus.Validating) {
-      return this.configService.get<number>('runtime.staleValidationThresholdMs') || 60000;
+      return {
+        threshold: this.configService.get<number>('runtime.staleValidationThresholdMs') || 60000,
+        reason: 'validation heartbeat',
+      };
     }
 
     if (status === DeploymentStatus.Broadcasting) {
-      return this.configService.get<number>('runtime.staleBroadcastThresholdMs') || 180000;
+      const threshold = this.configService.get<number>('runtime.staleBroadcastThresholdMs') || 180000;
+
+      return {
+        threshold,
+        reason: phase === 'confirmed' ? 'confirmation snapshot' : 'broadcast heartbeat',
+      };
     }
 
-    return this.configService.get<number>('runtime.staleReadyThresholdMs') || 90000;
+    return {
+      threshold: this.configService.get<number>('runtime.staleReadyThresholdMs') || 90000,
+      reason: phase === 'claimed' ? 'claim heartbeat' : 'ready heartbeat',
+    };
+  }
+
+  private isClaimStillFresh(
+    status: DeploymentStatus,
+    phase: string | undefined,
+    heartbeat: number | null,
+    threshold: number,
+  ): boolean {
+    if (status !== DeploymentStatus.Ready || phase !== 'claimed') {
+      return false;
+    }
+
+    if (typeof heartbeat === 'number') {
+      return (Date.now() - heartbeat) < threshold;
+    }
+
+    return true;
   }
 }
