@@ -8,6 +8,7 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - PostgreSQL stores deployment requests, nonce leases, and future audit rows.
 - Redis holds coordination locks, ephemeral status snapshots, and worker heartbeats.
 - The API container runs the NestJS app in watch mode for endpoint and service development.
+- Worker polling defaults now assume a separate worker process, even if local teams still run everything in one container while iterating.
 
 ## What stays external
 
@@ -19,8 +20,9 @@ It does not simulate mainnet latency, signer permissions, or production approval
 
 1. Start the compose stack before running integration tests.
 2. Submit a deployment request through the API.
-3. Watch Redis and PostgreSQL state as the request transitions between stages.
-4. Restart the API container to verify lease and retry handling survive restarts.
+3. Start `npm run start:worker` if you want to exercise queue draining outside the API process.
+4. Watch Redis and PostgreSQL state as the request transitions between stages.
+5. Restart the API container to verify lease and retry handling survive restarts.
 
 ## Failure drills
 
@@ -33,6 +35,8 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - `STALE_VALIDATION_THRESHOLD_MS` controls how long validation work may sit idle before recovery marks it failed.
 - `STALE_READY_THRESHOLD_MS` covers requests that have reserved a nonce but have not yet started broadcasting.
 - `STALE_BROADCAST_THRESHOLD_MS` allows a longer window for chain submission and confirmation polling.
+- `WORKER_POLL_INTERVAL_MS` should remain comfortably below `STALE_READY_THRESHOLD_MS` so queue drain timing does not look like a stuck worker.
+- `WORKER_RETRY_DELAY_MS` is intentionally short because the worker already escalates permanent issues into the failure path after a small number of attempts.
 - Redis status snapshots now preserve `claimed`, `ready`, `broadcasting`, and `confirmed` phases, so stale recovery can distinguish an idle worker from one that has already progressed.
 - Ready requests with a fresh `claimed` snapshot are now treated as active while a worker is still warming up, but once the claim heartbeat ages out they fail normally.
 - Broadcasting requests can also stay live briefly from a recent `broadcastedAt` snapshot, even if the last worker heartbeat falls behind during network submission.

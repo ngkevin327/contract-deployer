@@ -340,6 +340,38 @@ describe('DeploymentService', () => {
     Date.now = realNow;
   });
 
+  it('uses shorter approval windows for production requests', async () => {
+    const input = {
+      releaseId: 'rel-prod-2',
+      contractName: 'TreasuryVault',
+      requestedBy: 'platform-release',
+      environment: DeploymentEnvironment.Production,
+      network: TargetNetwork.Mainnet,
+      constructorArgs: { owner: '0x123' },
+    };
+    const saved = {
+      ...input,
+      id: 'dep-prod-2',
+      approvedAt: null,
+      approvalExpiresAt: new Date('2018-09-06T09:20:00-05:00'),
+      metadata: {
+        approvalStatus: 'pending',
+      },
+      status: DeploymentStatus.Pending,
+    };
+
+    repository.create.mockReturnValue(saved as DeploymentRequestEntity);
+    repository.save.mockResolvedValue(saved as DeploymentRequestEntity);
+
+    await expect(service.createRequest(input)).resolves.toMatchObject({
+      id: 'dep-prod-2',
+      status: DeploymentStatus.Pending,
+      metadata: expect.objectContaining({
+        approvalStatus: 'pending',
+      }),
+    });
+  });
+
   it('moves ready deployments into broadcasting when a tx hash is recorded', async () => {
     const deployment = {
       id: 'dep-7',

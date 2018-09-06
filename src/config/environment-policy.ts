@@ -7,6 +7,7 @@ export default registerAs('environmentPolicy', () => ({
     rollbackOnFailure: false,
     auditBroadcasts: false,
     allowConcurrentDeployments: true,
+    approvalWindowMinutes: 15,
   },
   staging: {
     allowMainnet: false,
@@ -14,6 +15,7 @@ export default registerAs('environmentPolicy', () => ({
     rollbackOnFailure: true,
     auditBroadcasts: true,
     allowConcurrentDeployments: true,
+    approvalWindowMinutes: 45,
   },
   production: {
     allowMainnet: true,
@@ -21,5 +23,6 @@ export default registerAs('environmentPolicy', () => ({
     rollbackOnFailure: true,
     auditBroadcasts: true,
     allowConcurrentDeployments: false,
+    approvalWindowMinutes: 20,
   },
 }));
