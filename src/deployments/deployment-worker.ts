@@ -7,6 +7,7 @@ import { DeploymentService } from './deployment.service';
 @Injectable()
 export class DeploymentWorker {
   private readonly logger = new Logger(DeploymentWorker.name);
+  private activeDeploymentIds = new Set<string>();
 
   constructor(
     private readonly deploymentService: DeploymentService,
@@ -42,6 +43,13 @@ export class DeploymentWorker {
       return false;
     }
 
+    if (this.activeDeploymentIds.has(deployment.id)) {
+      this.logger.warn(`Skipping duplicate worker attempt for deployment ${deployment.id}`);
+      return false;
+    }
+
+    this.activeDeploymentIds.add(deployment.id);
+
     try {
       await this.runWithRetry(deployment.id);
       this.logger.log(`Prepared deployment ${deployment.id} for broadcast`);
@@ -51,6 +59,8 @@ export class DeploymentWorker {
       await this.deploymentOrchestrator.failDeployment(deployment.id, message);
       this.logger.warn(`Marked deployment ${deployment.id} as failed: ${message}`);
       return false;
+    } finally {
+      this.activeDeploymentIds.delete(deployment.id);
     }
   }
 

@@ -66,6 +66,8 @@ progress a request past the preflight stages in higher environments.
 - `WORKER_RETRY_LIMIT` and `WORKER_RETRY_DELAY_MS` are meant for transient Redis or RPC turbulence, not for permanent validation failures.
 - `WORKER_POLL_INTERVAL_MS` should stay below the stale ready threshold so queued requests do not wait longer than recovery expects.
 - stale thresholds should move together when operators change them, otherwise recovery will classify a healthy request as idle.
+- the worker now traps `SIGINT` and `SIGTERM` so local shutdown does not abandon an in-flight drain halfway through nonce reservation or approval checks.
+- duplicate picks for the same deployment id are dropped inside the worker process before they can compete for the same request.
 
 ## Approval policy guide
 

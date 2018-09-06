@@ -149,4 +149,54 @@ describe('DeploymentWorker', () => {
 
     jest.useRealTimers();
   });
+
+  it('does not process the same deployment twice at the same time', async () => {
+    jest.useFakeTimers();
+
+    const deploymentService = {
+      listRequests: jest.fn(),
+    } as any;
+    let releasePrepare!: () => void;
+    const orchestrator = {
+      prepareForBroadcast: jest.fn().mockReturnValue(
+        new Promise<void>((resolve) => {
+          releasePrepare = resolve;
+        }),
+      ),
+      failDeployment: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const worker = new DeploymentWorker(
+      deploymentService,
+      orchestrator,
+      {
+        get: jest.fn().mockImplementation((key: string) => {
+          if (key === 'runtime.workerRetryLimit') {
+            return 1;
+          }
+
+          if (key === 'runtime.workerRetryDelayMs') {
+            return 1;
+          }
+
+          return undefined;
+        }),
+      } as any,
+    );
+
+    const first = worker.processDeployment({
+      id: 'dep-106',
+      status: DeploymentStatus.Pending,
+    });
+    const second = worker.processDeployment({
+      id: 'dep-106',
+      status: DeploymentStatus.Pending,
+    });
+
+    await expect(second).resolves.toBe(false);
+    releasePrepare();
+    await expect(first).resolves.toBe(true);
+    expect(orchestrator.prepareForBroadcast).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
+  });
 });
