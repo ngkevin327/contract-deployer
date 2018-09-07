@@ -137,6 +137,8 @@ so retry and lease behavior can be inspected across restarts.
 - audit events should preserve release, environment, network, and workflow state for incident review
 - signing identifiers and raw transaction material should be redacted before audit persistence
 - constructor arguments should be summarized rather than copied verbatim when they add more noise than signal
+- approval override reasons should be redacted in stored audit payloads even though they remain on the deployment record for direct operator review
+- rollback plans should record which step ran without dumping the full internal context blob into every audit event
 
 ## Signing notes
 

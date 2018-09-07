@@ -34,6 +34,7 @@ describe('DeploymentAuditService', () => {
       eventType: 'deployment.ready',
       payload: expect.objectContaining({
         releaseId: 'rel-77',
+        contractName: undefined,
         environment: 'staging',
         network: 'rinkeby',
         requestedBy: 'platform',
@@ -80,6 +81,56 @@ describe('DeploymentAuditService', () => {
         nested: {
           privateKey: '[redacted]',
         },
+      }),
+    });
+  });
+
+  it('redacts approval override details and summarizes rollback steps', async () => {
+    await expect(
+      service.record({
+        id: 'dep-79',
+        releaseId: 'rel-79',
+        contractName: 'Governor',
+        requestedBy: 'release-operator',
+        status: 'failed',
+        environment: 'production',
+        network: 'mainnet',
+        currentStep: 'record-failure',
+        attemptCount: 1,
+        signerKeyId: 'alias/deployments-production',
+        approvalOverrideReason: 'ceo requested immediate rollout',
+        metadata: {
+          rollbackPlan: [
+            {
+              name: 'clear-broadcast-lock',
+              status: 'pending',
+              context: {
+                redisKey: 'deployment:dep-79:broadcast-lock',
+              },
+            },
+          ],
+        },
+      } as any, 'deployment.failed', {
+        failureReason: 'rpc timeout while waiting for signer response from kms after retry budget exhausted',
+        kmsRequest: {
+          digest: '0xabc',
+        },
+      }),
+    ).resolves.toMatchObject({
+      payload: expect.objectContaining({
+        signerKeyId: '[redacted]',
+        approvalOverrideReason: '[redacted]',
+        metadata: {
+          rollbackPlan: [
+            {
+              name: 'clear-broadcast-lock',
+              status: 'pending',
+              hasContext: true,
+            },
+          ],
+        },
+        failureReason: 'rpc timeout while waiting for signer response from kms after retry budget exhausted',
+        kmsRequest: '[redacted]',
       }),
     });
   });
@@ -134,6 +185,39 @@ describe('DeploymentAuditService', () => {
       where: { deploymentId: 'dep-101' },
       order: { createdAt: 'DESC' },
       take: 100,
+    });
+  });
+
+  it('redacts nested signatures and truncates verbose failure reasons', async () => {
+    await expect(
+      service.record({
+        id: 'dep-80',
+        releaseId: 'rel-80',
+        contractName: 'TreasuryVault',
+        requestedBy: 'release-operator',
+        status: 'failed',
+        environment: 'staging',
+        network: 'rinkeby',
+        currentStep: 'record-failure',
+        attemptCount: 3,
+        metadata: {},
+      } as any, 'deployment.failed', {
+        signature: '0xsigned',
+        nested: {
+          signature: '0xchild',
+        },
+        failureReason:
+          'rpc timeout while attempting to poll for confirmation after the worker already retried multiple times against a slow shared provider',
+      }),
+    ).resolves.toMatchObject({
+      payload: expect.objectContaining({
+        signature: '[redacted]',
+        nested: {
+          signature: '[redacted]',
+        },
+        failureReason:
+          'rpc timeout while attempting to poll for confirmation after the worker already retried multiple times against a slow shared provider',
+      }),
     });
   });
 });

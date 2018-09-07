@@ -10,6 +10,9 @@ const redactedKeys = [
   'rawTransaction',
   'kmsKeyArn',
   'privateKey',
+  'approvalOverrideReason',
+  'kmsRequest',
+  'signature',
 ];
 
 @Injectable()
@@ -50,11 +53,15 @@ export class DeploymentAuditService {
   ): Record<string, unknown> {
     return {
       releaseId: deployment.releaseId,
+      contractName: deployment.contractName,
+      requestedBy: deployment.requestedBy,
       status: deployment.status,
       environment: deployment.environment,
       network: deployment.network,
       currentStep: deployment.currentStep,
       attemptCount: deployment.attemptCount,
+      signerKeyId: deployment.signerKeyId,
+      approvalOverrideReason: deployment.approvalOverrideReason,
       metadata: this.sanitizeValue(deployment.metadata || {}),
       ...this.sanitizeValue(payload),
     };
@@ -83,6 +90,16 @@ export class DeploymentAuditService {
           return sanitized;
         }
 
+        if (key === 'rollbackPlan' && Array.isArray(entry)) {
+          sanitized[key] = (entry as unknown[]).map((step) => this.summarizeRollbackStep(step));
+          return sanitized;
+        }
+
+        if (key === 'failureReason' && typeof entry === 'string') {
+          sanitized[key] = entry.slice(0, 160);
+          return sanitized;
+        }
+
         sanitized[key] = this.sanitizeValue(entry);
         return sanitized;
       },
@@ -94,6 +111,20 @@ export class DeploymentAuditService {
     return {
       keyCount: Object.keys(args).length,
       keys: Object.keys(args).sort(),
+    };
+  }
+
+  private summarizeRollbackStep(step: unknown): unknown {
+    if (!step || typeof step !== 'object') {
+      return step;
+    }
+
+    const record = step as Record<string, unknown>;
+
+    return {
+      name: record.name,
+      status: record.status,
+      hasContext: Boolean(record.context),
     };
   }
 
