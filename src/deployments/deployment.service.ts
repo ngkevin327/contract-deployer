@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
 import { DeploymentEnvironment, TargetNetwork } from './dto/create-deployment-request.dto';
 import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
+import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
@@ -120,6 +121,12 @@ export class DeploymentService {
     }
 
     return deployments.filter((deployment) => deployment.status !== DeploymentStatus.Failed);
+  }
+
+  async listSummaries(query: ListDeploymentsQuery = {}): Promise<DeploymentSummary[]> {
+    const deployments = await this.listRequests(query);
+
+    return deployments.map((deployment) => toDeploymentSummary(deployment));
   }
 
   async markReady(id: string): Promise<DeploymentRequestEntity> {

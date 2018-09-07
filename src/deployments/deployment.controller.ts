@@ -39,6 +39,22 @@ export class DeploymentController {
     });
   }
 
+  @Get('summaries')
+  listSummaries(@Query() query: ListDeploymentsQuery) {
+    const includeFailures =
+      query.includeFailures === true ||
+      String(query.includeFailures).toLowerCase() === 'true';
+
+    return this.deploymentService.listSummaries({
+      ...query,
+      includeFailures,
+      limit:
+        typeof query.limit === 'string'
+          ? Number(query.limit)
+          : query.limit,
+    });
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

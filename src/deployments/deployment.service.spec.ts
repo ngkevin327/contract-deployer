@@ -473,4 +473,38 @@ describe('DeploymentService', () => {
       take: 100,
     });
   });
+
+  it('maps request listings into deployment summaries for dashboards', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-13',
+        releaseId: 'rel-13',
+        contractName: 'TreasuryVault',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Ready,
+        currentStep: 'await-broadcast',
+        attemptCount: 1,
+        requestedBy: 'release-operator',
+        approvedBy: 'release-manager',
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-09-07T09:00:00-05:00'),
+        updatedAt: new Date('2018-09-07T09:05:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listSummaries({
+        status: DeploymentStatus.Ready,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-13',
+        releaseId: 'rel-13',
+        approvalStatus: 'approved',
+      }),
+    ]);
+  });
 });

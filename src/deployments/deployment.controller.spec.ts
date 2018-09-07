@@ -6,6 +6,7 @@ describe('DeploymentController', () => {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
       listRequests: jest.fn().mockResolvedValue([]),
+      listSummaries: jest.fn().mockResolvedValue([]),
       approveRequest: jest.fn(),
     } as any;
     const orchestrator = {
@@ -37,6 +38,7 @@ describe('DeploymentController', () => {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
       listRequests: jest.fn(),
+      listSummaries: jest.fn(),
       approveRequest: jest.fn().mockResolvedValue({
         id: 'dep-77',
       }),
@@ -72,6 +74,7 @@ describe('DeploymentController', () => {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
       listRequests: jest.fn(),
+      listSummaries: jest.fn(),
       approveRequest: jest.fn(),
     } as any;
     const auditService = {
@@ -97,5 +100,47 @@ describe('DeploymentController', () => {
       },
     ]);
     expect(auditService.listRecent).toHaveBeenCalledWith('dep-88', 50);
+  });
+
+  it('returns deployment summaries with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn().mockResolvedValue([
+        {
+          id: 'dep-90',
+          status: 'ready',
+        },
+      ]),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      {
+        listRecent: jest.fn(),
+      } as any,
+      {
+        prepareForBroadcast: jest.fn(),
+      } as any,
+    );
+
+    await expect(
+      controller.listSummaries({
+        environment: 'staging' as any,
+        includeFailures: 'false' as any,
+        limit: '10' as any,
+      }),
+    ).resolves.toEqual([
+      {
+        id: 'dep-90',
+        status: 'ready',
+      },
+    ]);
+    expect(deploymentService.listSummaries).toHaveBeenCalledWith({
+      environment: 'staging',
+      includeFailures: false,
+      limit: 10,
+    });
   });
 });
