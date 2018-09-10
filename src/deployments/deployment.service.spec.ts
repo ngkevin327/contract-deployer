@@ -507,4 +507,32 @@ describe('DeploymentService', () => {
       }),
     ]);
   });
+
+  it('builds deployment health from coordinator heartbeat and snapshot state', async () => {
+    const deployment = {
+      id: 'dep-14',
+      releaseId: 'rel-14',
+      contractName: 'TreasuryVault',
+      environment: DeploymentEnvironment.Staging,
+      network: TargetNetwork.Rinkeby,
+      status: DeploymentStatus.Broadcasting,
+      currentStep: 'submitted-to-network',
+      signedTransactionHash: '0xbeef',
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    deploymentCoordinator.readBroadcastHeartbeat = jest.fn().mockResolvedValue(1536330000000);
+    deploymentCoordinator.snapshot = jest.fn().mockResolvedValue({
+      phase: 'broadcasting',
+      reservedNonce: 12,
+    });
+
+    await expect(service.getHealth('dep-14')).resolves.toEqual(
+      expect.objectContaining({
+        deploymentId: 'dep-14',
+        snapshotPhase: 'broadcasting',
+        hasReservedNonce: true,
+        hasSignedTransaction: true,
+      }),
+    );
+  });
 });

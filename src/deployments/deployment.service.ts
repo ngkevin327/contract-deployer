@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
 import { DeploymentEnvironment, TargetNetwork } from './dto/create-deployment-request.dto';
 import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
+import { buildDeploymentHealth, DeploymentHealth } from './deployment-health';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -127,6 +128,14 @@ export class DeploymentService {
     const deployments = await this.listRequests(query);
 
     return deployments.map((deployment) => toDeploymentSummary(deployment));
+  }
+
+  async getHealth(id: string): Promise<DeploymentHealth> {
+    const deployment = await this.getRequestById(id);
+    const heartbeat = await this.deploymentCoordinator.readBroadcastHeartbeat(deployment.id);
+    const snapshot = await this.deploymentCoordinator.snapshot(deployment.id);
+
+    return buildDeploymentHealth(deployment, heartbeat, snapshot);
   }
 
   async markReady(id: string): Promise<DeploymentRequestEntity> {

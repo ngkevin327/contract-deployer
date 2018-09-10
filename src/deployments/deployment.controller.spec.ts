@@ -5,6 +5,7 @@ describe('DeploymentController', () => {
     const deploymentService = {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
+      getHealth: jest.fn(),
       listRequests: jest.fn().mockResolvedValue([]),
       listSummaries: jest.fn().mockResolvedValue([]),
       approveRequest: jest.fn(),
@@ -37,6 +38,7 @@ describe('DeploymentController', () => {
     const deploymentService = {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
+      getHealth: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn(),
       approveRequest: jest.fn().mockResolvedValue({
@@ -73,6 +75,7 @@ describe('DeploymentController', () => {
     const deploymentService = {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
+      getHealth: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn(),
       approveRequest: jest.fn(),
@@ -106,6 +109,7 @@ describe('DeploymentController', () => {
     const deploymentService = {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
+      getHealth: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn().mockResolvedValue([
         {
@@ -142,5 +146,34 @@ describe('DeploymentController', () => {
       includeFailures: false,
       limit: 10,
     });
+  });
+
+  it('returns the deployment health snapshot', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn().mockResolvedValue({
+        deploymentId: 'dep-99',
+        snapshotPhase: 'broadcasting',
+      }),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      {
+        listRecent: jest.fn(),
+      } as any,
+      {
+        prepareForBroadcast: jest.fn(),
+      } as any,
+    );
+
+    await expect(controller.health('dep-99')).resolves.toEqual({
+      deploymentId: 'dep-99',
+      snapshotPhase: 'broadcasting',
+    });
+    expect(deploymentService.getHealth).toHaveBeenCalledWith('dep-99');
   });
 });

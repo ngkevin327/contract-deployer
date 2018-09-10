@@ -23,6 +23,11 @@ export class DeploymentController {
     return this.deploymentService.getRequestById(id);
   }
 
+  @Get(':id/health')
+  health(@Param('id') id: string) {
+    return this.deploymentService.getHealth(id);
+  }
+
   @Get()
   list(@Query() query: ListDeploymentsQuery) {
     const includeFailures =
