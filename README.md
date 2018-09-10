@@ -140,6 +140,13 @@ so retry and lease behavior can be inspected across restarts.
 - approval override reasons should be redacted in stored audit payloads even though they remain on the deployment record for direct operator review
 - rollback plans should record which step ran without dumping the full internal context blob into every audit event
 
+## Coordination notes
+
+- Redis broadcast snapshots intentionally keep nonce lease ids and tx hashes as strings while parsing timing and counter fields into numbers.
+- read models should rely on the parsed snapshot shape instead of re-parsing Redis payloads in controllers or dashboards.
+- lock keys and status keys should always be released together so retries do not inherit stale heartbeat or phase data from the previous worker.
+- heartbeat updates should touch both the expiring lock and the status snapshot because operators inspect the snapshot even after the lock rolls over.
+
 ## Signing notes
 
 - KMS signing aliases should distinguish environment and network tier so testnet activity cannot silently share mainnet key routing

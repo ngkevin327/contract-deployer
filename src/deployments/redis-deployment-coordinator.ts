@@ -10,6 +10,8 @@ export interface BroadcastSnapshot {
   broadcastedAt?: number;
   confirmedAt?: number;
   lastHeartbeatAt?: number;
+  nonceLeaseId?: string;
+  reservedNonce?: number;
 }
 
 @Injectable()
@@ -107,16 +109,9 @@ export class RedisDeploymentCoordinator {
         return parsed;
       }
 
-      if (['readyAt', 'broadcastedAt', 'confirmedAt', 'blockNumber', 'reservedNonce', 'lastHeartbeatAt'].includes(key)) {
-        return {
-          ...parsed,
-          [key]: Number(value),
-        };
-      }
-
       return {
         ...parsed,
-        [key]: value,
+        [key]: this.parseSnapshotValue(key, value),
       };
     }, {} as BroadcastSnapshot);
   }
@@ -156,5 +151,13 @@ export class RedisDeploymentCoordinator {
 
     await this.redisClient.hset(this.buildStatusKey(deploymentId), ...payload);
     await this.redisClient.expire(this.buildStatusKey(deploymentId), ttlSeconds);
+  }
+
+  private parseSnapshotValue(key: string, value: string): string | number {
+    if (['readyAt', 'broadcastedAt', 'confirmedAt', 'blockNumber', 'reservedNonce', 'lastHeartbeatAt'].includes(key)) {
+      return Number(value);
+    }
+
+    return value;
   }
 }
