@@ -6,6 +6,8 @@ describe('DeploymentController', () => {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
       getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
       listRequests: jest.fn().mockResolvedValue([]),
       listSummaries: jest.fn().mockResolvedValue([]),
       approveRequest: jest.fn(),
@@ -39,6 +41,8 @@ describe('DeploymentController', () => {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
       getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn(),
       approveRequest: jest.fn().mockResolvedValue({
@@ -76,6 +80,8 @@ describe('DeploymentController', () => {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
       getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn(),
       approveRequest: jest.fn(),
@@ -110,6 +116,8 @@ describe('DeploymentController', () => {
       createRequest: jest.fn(),
       getRequestById: jest.fn(),
       getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn().mockResolvedValue([
         {
@@ -156,6 +164,8 @@ describe('DeploymentController', () => {
         deploymentId: 'dep-99',
         snapshotPhase: 'broadcasting',
       }),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn(),
       approveRequest: jest.fn(),
@@ -175,5 +185,76 @@ describe('DeploymentController', () => {
       snapshotPhase: 'broadcasting',
     });
     expect(deploymentService.getHealth).toHaveBeenCalledWith('dep-99');
+  });
+
+  it('returns the nonce lease for a deployment', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn().mockResolvedValue({
+        deploymentId: 'dep-100',
+        nonce: 12,
+      }),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+    );
+
+    await expect(controller.nonceLease('dep-100')).resolves.toEqual({
+      deploymentId: 'dep-100',
+      nonce: 12,
+    });
+    expect(deploymentService.getNonceLease).toHaveBeenCalledWith('dep-100');
+  });
+
+  it('lists nonce leases with filter normalization', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn().mockResolvedValue([]),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+    );
+
+    await controller.listNonceLeases('0xabc', 'rinkeby', '15');
+
+    expect(deploymentService.listNonceLeases).toHaveBeenCalledWith('0xabc', 'rinkeby', 15);
+  });
+
+  it('passes through an omitted nonce lease filter set', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn().mockResolvedValue([]),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+    );
+
+    await controller.listNonceLeases(undefined, undefined, undefined);
+
+    expect(deploymentService.listNonceLeases).toHaveBeenCalledWith(undefined, undefined, undefined);
   });
 });

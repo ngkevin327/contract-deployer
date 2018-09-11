@@ -147,6 +147,12 @@ so retry and lease behavior can be inspected across restarts.
 - lock keys and status keys should always be released together so retries do not inherit stale heartbeat or phase data from the previous worker.
 - heartbeat updates should touch both the expiring lock and the status snapshot because operators inspect the snapshot even after the lock rolls over.
 
+## Nonce lease notes
+
+- the API now exposes recent nonce leases and per-deployment lease lookup so operators can confirm whether a retry is waiting on nonce state or on chain confirmation.
+- lease summaries should present age and time-to-expiry in seconds because that is how operators reason about short-lived broadcast windows.
+- historical released leases remain useful for debugging skipped nonces and should not be hidden from summary views.
+
 ## Signing notes
 
 - KMS signing aliases should distinguish environment and network tier so testnet activity cannot silently share mainnet key routing

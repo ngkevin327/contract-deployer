@@ -535,4 +535,45 @@ describe('DeploymentService', () => {
       }),
     );
   });
+
+  it('looks up the most recent nonce lease for a deployment', async () => {
+    repository.findOne.mockResolvedValue({
+      id: 'dep-15',
+      releaseId: 'rel-15',
+      status: DeploymentStatus.Ready,
+    } as DeploymentRequestEntity);
+    nonceAllocator.findLeaseByDeploymentId = jest.fn().mockResolvedValue({
+      deploymentId: 'dep-15',
+      nonce: 14,
+    });
+
+    await expect(service.getNonceLease('dep-15')).resolves.toEqual({
+      deploymentId: 'dep-15',
+      nonce: 14,
+    });
+    expect(nonceAllocator.findLeaseByDeploymentId).toHaveBeenCalledWith('dep-15');
+  });
+
+  it('lists nonce leases with wallet and network filters', async () => {
+    nonceAllocator.listRecentLeases = jest.fn().mockResolvedValue([
+      {
+        deploymentId: 'dep-16',
+        walletAddress: '0xabc',
+      },
+    ]);
+
+    await expect(
+      service.listNonceLeases('0xabc', TargetNetwork.Rinkeby, 12),
+    ).resolves.toEqual([
+      {
+        deploymentId: 'dep-16',
+        walletAddress: '0xabc',
+      },
+    ]);
+    expect(nonceAllocator.listRecentLeases).toHaveBeenCalledWith(
+      '0xabc',
+      TargetNetwork.Rinkeby,
+      12,
+    );
+  });
 });
