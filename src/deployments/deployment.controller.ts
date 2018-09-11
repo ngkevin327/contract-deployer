@@ -28,6 +28,11 @@ export class DeploymentController {
     return this.deploymentService.getHealth(id);
   }
 
+  @Get(':id/nonce-lease')
+  nonceLease(@Param('id') id: string) {
+    return this.deploymentService.getNonceLease(id);
+  }
+
   @Get()
   list(@Query() query: ListDeploymentsQuery) {
     const includeFailures =
@@ -58,6 +63,19 @@ export class DeploymentController {
           ? Number(query.limit)
           : query.limit,
     });
+  }
+
+  @Get('nonce-leases')
+  listNonceLeases(
+    @Query('walletAddress') walletAddress?: string,
+    @Query('network') network?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.deploymentService.listNonceLeases(
+      walletAddress,
+      network as any,
+      limit ? Number(limit) : undefined,
+    );
   }
 
   @Post(':id/approve/:approvedBy')

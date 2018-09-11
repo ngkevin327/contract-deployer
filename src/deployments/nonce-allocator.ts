@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { TargetNetwork } from './dto/create-deployment-request.dto';
 import { NonceLeaseEntity } from './nonce-lease.entity';
+import { NonceLeaseSummary, toNonceLeaseSummary } from './nonce-lease-summary';
 
 @Injectable()
 export class NonceAllocator {
@@ -51,6 +52,36 @@ export class NonceAllocator {
     }, {
       released: true,
     });
+  }
+
+  async listRecentLeases(
+    walletAddress?: string,
+    network?: TargetNetwork,
+    limit = 20,
+  ): Promise<NonceLeaseSummary[]> {
+    const leases = await this.nonceLeaseRepository.find({
+      where: {
+        ...(walletAddress ? { walletAddress } : {}),
+        ...(network ? { network } : {}),
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+      take: Math.min(Math.max(limit, 1), 100),
+    });
+
+    return leases.map((lease) => toNonceLeaseSummary(lease));
+  }
+
+  async findLeaseByDeploymentId(deploymentId: string): Promise<NonceLeaseSummary | null> {
+    const lease = await this.nonceLeaseRepository.findOne({
+      where: { deploymentId },
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+
+    return lease ? toNonceLeaseSummary(lease) : null;
   }
 
   async findLatestActiveLease(

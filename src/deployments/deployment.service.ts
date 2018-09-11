@@ -12,6 +12,7 @@ import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
 import { KmsSigner } from './kms-signer';
 import { NonceAllocator } from './nonce-allocator';
+import { NonceLeaseSummary } from './nonce-lease-summary';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 import { RollbackPlanBuilder } from './rollback-plan';
 
@@ -136,6 +137,20 @@ export class DeploymentService {
     const snapshot = await this.deploymentCoordinator.snapshot(deployment.id);
 
     return buildDeploymentHealth(deployment, heartbeat, snapshot);
+  }
+
+  async getNonceLease(id: string): Promise<NonceLeaseSummary | null> {
+    await this.getRequestById(id);
+
+    return this.nonceAllocator.findLeaseByDeploymentId(id);
+  }
+
+  async listNonceLeases(
+    walletAddress?: string,
+    network?: TargetNetwork,
+    limit?: number,
+  ): Promise<NonceLeaseSummary[]> {
+    return this.nonceAllocator.listRecentLeases(walletAddress, network, limit);
   }
 
   async markReady(id: string): Promise<DeploymentRequestEntity> {
