@@ -123,6 +123,7 @@ describe('DeploymentController', () => {
         {
           id: 'dep-90',
           status: 'ready',
+          gasBudgetSource: 'manual-override',
         },
       ]),
       approveRequest: jest.fn(),
@@ -147,6 +148,7 @@ describe('DeploymentController', () => {
       {
         id: 'dep-90',
         status: 'ready',
+        gasBudgetSource: 'manual-override',
       },
     ]);
     expect(deploymentService.listSummaries).toHaveBeenCalledWith({
@@ -154,6 +156,40 @@ describe('DeploymentController', () => {
       includeFailures: false,
       limit: 10,
     });
+  });
+
+  it('keeps gas override annotations in deployment summaries', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn().mockResolvedValue([
+        {
+          id: 'dep-91',
+          status: 'pending',
+          gasBudgetSource: 'network-default',
+          requestedGasPrice: null,
+        },
+      ]),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+    );
+
+    await expect(controller.listSummaries({} as any)).resolves.toEqual([
+      {
+        id: 'dep-91',
+        status: 'pending',
+        gasBudgetSource: 'network-default',
+        requestedGasPrice: null,
+      },
+    ]);
   });
 
   it('returns the deployment health snapshot', async () => {

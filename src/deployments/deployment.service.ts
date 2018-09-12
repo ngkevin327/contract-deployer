@@ -59,6 +59,15 @@ export class DeploymentService {
         ...(request.metadata || {}),
         approvalStatus: needsApproval ? 'pending' : 'not-required',
         gasOverridesApplied: Boolean(request.gasOverrides),
+        gasBudgetSource: gasBudget.source,
+        requestedGasLimit:
+          request.gasOverrides && request.gasOverrides.gasLimit
+            ? request.gasOverrides.gasLimit
+            : null,
+        requestedGasPrice:
+          request.gasOverrides && request.gasOverrides.gasPrice
+            ? request.gasOverrides.gasPrice
+            : null,
       },
       gasLimit: gasBudget.gasLimit,
       gasPrice: gasBudget.gasPrice,

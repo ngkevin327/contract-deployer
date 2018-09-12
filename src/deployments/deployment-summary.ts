@@ -12,6 +12,8 @@ export interface DeploymentSummary {
   requestedBy: string;
   approvedBy: string | null;
   approvalStatus: string;
+  gasBudgetSource: string | null;
+  requestedGasPrice: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,6 +25,14 @@ export function toDeploymentSummary(
     deployment.metadata && typeof deployment.metadata.approvalStatus === 'string'
       ? deployment.metadata.approvalStatus
       : 'unknown';
+  const gasBudgetSource =
+    deployment.metadata && typeof deployment.metadata.gasBudgetSource === 'string'
+      ? deployment.metadata.gasBudgetSource
+      : null;
+  const requestedGasPrice =
+    deployment.metadata && typeof deployment.metadata.requestedGasPrice === 'string'
+      ? deployment.metadata.requestedGasPrice
+      : null;
 
   return {
     id: deployment.id,
@@ -36,6 +46,8 @@ export function toDeploymentSummary(
     requestedBy: deployment.requestedBy,
     approvedBy: deployment.approvedBy,
     approvalStatus,
+    gasBudgetSource,
+    requestedGasPrice,
     createdAt: deployment.createdAt,
     updatedAt: deployment.updatedAt,
   };

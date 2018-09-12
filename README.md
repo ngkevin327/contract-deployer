@@ -30,6 +30,7 @@ transactions through AWS KMS backed keys.
 - application defaults are conservative so new environments do not silently deploy on mainnet
 - staging approvals stay open longer than production because smoke deploys tend to queue behind shared testnet RPC capacity
 - production approvals expire faster so a stale approval cannot accidentally clear a later release train
+- intake metadata should keep both the requested gas overrides and the final budget source so operators can tell when a cap or floor changed the submitted value
 
 ## Example local environment
 
@@ -152,6 +153,20 @@ so retry and lease behavior can be inspected across restarts.
 - the API now exposes recent nonce leases and per-deployment lease lookup so operators can confirm whether a retry is waiting on nonce state or on chain confirmation.
 - lease summaries should present age and time-to-expiry in seconds because that is how operators reason about short-lived broadcast windows.
 - historical released leases remain useful for debugging skipped nonces and should not be hidden from summary views.
+
+## Gas override notes
+
+- manual overrides are bounded by network caps and floors, so the final gas price may differ from the requested value.
+- deployment summaries should surface the final budget source and requested gas price so reviewers can understand why a request looks unusual.
+- release operators should prefer a documented override over silent config changes when responding to a slow or congested network.
+- when no override is provided, the request metadata should still persist null requested gas fields so downstream dashboards can distinguish omitted input from missing serialization.
+- staging overrides are typically used for shared testnet congestion; production overrides should be rare and always correlate with an approval record.
+
+## Review checklist
+
+1. Confirm the stored `gasBudgetSource` matches the request path you expected.
+2. Compare the requested gas price with the network cap before assuming an operator typo.
+3. Check whether the deployment summary shows a null requested gas price, which means the request used baseline policy rather than an override.
 
 ## Signing notes
 

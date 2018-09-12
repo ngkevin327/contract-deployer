@@ -153,6 +153,9 @@ describe('DeploymentService', () => {
       metadata: {
         approvalStatus: 'pending',
         gasOverridesApplied: true,
+        gasBudgetSource: 'network-default',
+        requestedGasLimit: '240000',
+        requestedGasPrice: '14',
       },
     });
   });
@@ -494,6 +497,8 @@ describe('DeploymentService', () => {
         approvedBy: 'release-manager',
         metadata: {
           approvalStatus: 'approved',
+          gasBudgetSource: 'manual-override',
+          requestedGasPrice: '18',
         },
         createdAt: new Date('2018-09-07T09:00:00-05:00'),
         updatedAt: new Date('2018-09-07T09:05:00-05:00'),
@@ -509,6 +514,8 @@ describe('DeploymentService', () => {
         id: 'dep-13',
         releaseId: 'rel-13',
         approvalStatus: 'approved',
+        gasBudgetSource: 'manual-override',
+        requestedGasPrice: '18',
       }),
     ]);
   });
@@ -580,5 +587,39 @@ describe('DeploymentService', () => {
       TargetNetwork.Rinkeby,
       12,
     );
+  });
+
+  it('stores null requested gas fields when no override was supplied', async () => {
+    const input = {
+      releaseId: 'rel-plain',
+      contractName: 'TreasuryVault',
+      requestedBy: 'platform-release',
+      environment: DeploymentEnvironment.Development,
+      network: TargetNetwork.Rinkeby,
+      constructorArgs: { owner: '0x123' },
+    };
+    const saved = {
+      ...input,
+      id: 'dep-plain',
+      metadata: {
+        approvalStatus: 'not-required',
+        gasOverridesApplied: false,
+        gasBudgetSource: 'network-default',
+        requestedGasLimit: null,
+        requestedGasPrice: null,
+      },
+      status: DeploymentStatus.Pending,
+    };
+
+    repository.create.mockReturnValue(saved as DeploymentRequestEntity);
+    repository.save.mockResolvedValue(saved as DeploymentRequestEntity);
+
+    await expect(service.createRequest(input)).resolves.toMatchObject({
+      metadata: expect.objectContaining({
+        gasOverridesApplied: false,
+        requestedGasLimit: null,
+        requestedGasPrice: null,
+      }),
+    });
   });
 });
