@@ -136,6 +136,10 @@ describe('DeploymentService', () => {
       environment: DeploymentEnvironment.Staging,
       network: TargetNetwork.Rinkeby,
       constructorArgs: { owner: '0x123' },
+      gasOverrides: {
+        gasLimit: '240000',
+        gasPrice: '14',
+      },
     };
     const saved = { ...input, id: 'dep-1', metadata: null, status: DeploymentStatus.Pending };
 
@@ -148,6 +152,7 @@ describe('DeploymentService', () => {
       approvalExpiresAt: expect.any(Date),
       metadata: {
         approvalStatus: 'pending',
+        gasOverridesApplied: true,
       },
     });
   });

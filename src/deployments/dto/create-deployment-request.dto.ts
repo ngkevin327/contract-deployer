@@ -1,4 +1,5 @@
-import { IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export enum DeploymentEnvironment {
   Development = 'development',
@@ -10,6 +11,18 @@ export enum TargetNetwork {
   Mainnet = 'mainnet',
   Rinkeby = 'rinkeby',
   Kovan = 'kovan',
+}
+
+export class GasOverridesDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  gasLimit?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  gasPrice?: string;
 }
 
 export class CreateDeploymentRequestDto {
@@ -36,6 +49,11 @@ export class CreateDeploymentRequestDto {
 
   @IsObject()
   constructorArgs!: Record<string, unknown>;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GasOverridesDto)
+  gasOverrides?: GasOverridesDto;
 
   @IsOptional()
   @IsObject()

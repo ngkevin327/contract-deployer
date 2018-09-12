@@ -47,6 +47,7 @@ export class DeploymentService {
       request.network,
       request.environment,
       request.constructorArgs,
+      request.gasOverrides,
     );
     const now = new Date();
     const needsApproval = this.requiresManualApproval(request.environment);
@@ -57,6 +58,7 @@ export class DeploymentService {
       metadata: {
         ...(request.metadata || {}),
         approvalStatus: needsApproval ? 'pending' : 'not-required',
+        gasOverridesApplied: Boolean(request.gasOverrides),
       },
       gasLimit: gasBudget.gasLimit,
       gasPrice: gasBudget.gasPrice,

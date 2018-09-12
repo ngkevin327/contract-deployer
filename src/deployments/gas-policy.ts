@@ -24,6 +24,7 @@ export class GasPolicy {
     network: TargetNetwork,
     environment: DeploymentEnvironment,
     constructorArgs: Record<string, unknown>,
+    overrides?: Partial<Pick<GasBudget, 'gasLimit' | 'gasPrice'>>,
   ): GasBudget {
     const selected = this.getNetworkConfig(network);
     const argCount = Object.keys(constructorArgs || {}).length;
@@ -31,19 +32,19 @@ export class GasPolicy {
     const gasPriceCap = Number(selected.gasPriceCapGwei || 25);
     const gasBumpPercent = Number(selected.gasBumpPercent || 10);
 
-    if (environment === DeploymentEnvironment.Production) {
-      return {
+    const baseline = environment === DeploymentEnvironment.Production
+      ? {
         gasLimit: String(Math.round(baseLimit * 1.2)),
         gasPrice: String(Math.round(gasPriceCap * (100 + gasBumpPercent) / 100)),
         source: 'production-buffer',
+      }
+      : {
+        gasLimit: String(baseLimit),
+        gasPrice: String(gasPriceCap),
+        source: 'network-default',
       };
-    }
 
-    return {
-      gasLimit: String(baseLimit),
-      gasPrice: String(gasPriceCap),
-      source: 'network-default',
-    };
+    return this.applyOverrides(baseline, selected, overrides);
   }
 
   tuneForRetry(
@@ -87,5 +88,31 @@ export class GasPolicy {
     const networkConfig = this.configService.get<Record<string, NetworkGasConfig>>('network') || {};
 
     return networkConfig[network] || {};
+  }
+
+  private applyOverrides(
+    baseline: GasBudget,
+    networkConfig: NetworkGasConfig,
+    overrides?: Partial<Pick<GasBudget, 'gasLimit' | 'gasPrice'>>,
+  ): GasBudget {
+    if (!overrides || (!overrides.gasLimit && !overrides.gasPrice)) {
+      return baseline;
+    }
+
+    const gasPriceCap = Number(networkConfig.gasPriceCapGwei || baseline.gasPrice);
+    const gasPriceFloor = Number(networkConfig.minGasPriceGwei || baseline.gasPrice);
+    const requestedGasPrice = overrides.gasPrice ? Number(overrides.gasPrice) : Number(baseline.gasPrice);
+    const requestedGasLimit = overrides.gasLimit ? Number(overrides.gasLimit) : Number(baseline.gasLimit);
+
+    return {
+      gasLimit: String(Math.max(requestedGasLimit, Number(baseline.gasLimit))),
+      gasPrice: String(
+        Math.min(
+          Math.max(requestedGasPrice, gasPriceFloor),
+          gasPriceCap,
+        ),
+      ),
+      source: 'manual-override',
+    };
   }
 }

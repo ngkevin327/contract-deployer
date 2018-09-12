@@ -51,6 +51,50 @@ describe('GasPolicy', () => {
     });
   });
 
+  it('accepts bounded manual overrides for request intake', () => {
+    const policy = new GasPolicy(configService);
+
+    expect(
+      policy.estimate(
+        TargetNetwork.Rinkeby,
+        DeploymentEnvironment.Staging,
+        {
+          owner: '0x1',
+        },
+        {
+          gasLimit: '280000',
+          gasPrice: '12',
+        },
+      ),
+    ).toEqual({
+      gasLimit: '280000',
+      gasPrice: '12',
+      source: 'manual-override',
+    });
+  });
+
+  it('clips manual overrides to the configured floor and cap', () => {
+    const policy = new GasPolicy(configService);
+
+    expect(
+      policy.estimate(
+        TargetNetwork.Mainnet,
+        DeploymentEnvironment.Production,
+        {
+          owner: '0x1',
+        },
+        {
+          gasLimit: '100000',
+          gasPrice: '500',
+        },
+      ),
+    ).toEqual({
+      gasLimit: '246000',
+      gasPrice: '120',
+      source: 'manual-override',
+    });
+  });
+
   it('bumps retry gas budgets while respecting the configured network cap', () => {
     const policy = new GasPolicy(configService);
 
