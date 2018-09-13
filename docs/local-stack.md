@@ -40,6 +40,9 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - Redis status snapshots now preserve `claimed`, `ready`, `broadcasting`, and `confirmed` phases, so stale recovery can distinguish an idle worker from one that has already progressed.
 - Ready requests with a fresh `claimed` snapshot are now treated as active while a worker is still warming up, but once the claim heartbeat ages out they fail normally.
 - Broadcasting requests can also stay live briefly from a recent `broadcastedAt` snapshot, even if the last worker heartbeat falls behind during network submission.
+- recovery candidate scans should mark requests without any heartbeat as critical because that usually means the worker never reached the stage or died before first contact.
+- a warning candidate means the heartbeat just crossed the threshold and is worth a quick operator look before forcing recovery.
+- local drills should capture at least one healthy, one warning, and one critical candidate so the operator surface can be validated against realistic incident states.
 
 ## Rollback drills
 

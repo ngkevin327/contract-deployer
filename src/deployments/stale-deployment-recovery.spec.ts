@@ -240,6 +240,7 @@ describe('StaleDeploymentRecovery', () => {
         deploymentId: 'dep-93',
         snapshotPhase: 'ready',
         shouldRecover: true,
+        severity: 'critical',
       }),
     ]);
     expect(deploymentService.listRequests).toHaveBeenCalledWith({

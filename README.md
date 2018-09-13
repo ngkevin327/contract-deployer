@@ -168,6 +168,14 @@ so retry and lease behavior can be inspected across restarts.
 2. Compare the requested gas price with the network cap before assuming an operator typo.
 3. Check whether the deployment summary shows a null requested gas price, which means the request used baseline policy rather than an override.
 
+## Recovery candidate notes
+
+- recovery candidates now include a severity value so dashboards can separate slightly stale requests from clearly abandoned work.
+- a missing heartbeat is treated as critical because there is no evidence that a worker ever started the stage.
+- warning candidates are useful for manual review before automatic recovery is triggered.
+- critical candidates should normally pair with an operator action within the same review cycle, either forcing recovery or confirming that a worker is still progressing elsewhere.
+- healthy candidates may still be interesting during incident review because they explain why recovery intentionally skipped a request.
+
 ## Signing notes
 
 - KMS signing aliases should distinguish environment and network tier so testnet activity cannot silently share mainnet key routing
