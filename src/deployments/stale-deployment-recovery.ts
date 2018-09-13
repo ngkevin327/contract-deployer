@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
+import { RecoveryCandidate, toRecoveryCandidate } from './recovery-candidate';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 
 interface RecoveryWindow {
@@ -71,6 +72,35 @@ export class StaleDeploymentRecovery {
     }
 
     return recovered;
+  }
+
+  async listCandidates(limit = 25): Promise<RecoveryCandidate[]> {
+    const active = await this.deploymentService.listRequests({
+      includeFailures: true,
+      limit,
+    });
+    const candidates: RecoveryCandidate[] = [];
+
+    for (const deployment of active) {
+      if (![DeploymentStatus.Validating, DeploymentStatus.Ready, DeploymentStatus.Broadcasting].includes(deployment.status)) {
+        continue;
+      }
+
+      const heartbeat = await this.deploymentCoordinator.readBroadcastHeartbeat(deployment.id);
+      const snapshot = await this.deploymentCoordinator.snapshot(deployment.id);
+      const recoveryWindow = this.getRecoveryWindow(deployment.status, snapshot.phase);
+
+      candidates.push(
+        toRecoveryCandidate(
+          deployment,
+          heartbeat,
+          snapshot.phase || null,
+          recoveryWindow.threshold,
+        ),
+      );
+    }
+
+    return candidates;
   }
 
   private getRecoveryWindow(

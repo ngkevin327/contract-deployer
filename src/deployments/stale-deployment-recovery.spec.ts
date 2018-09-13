@@ -204,4 +204,47 @@ describe('StaleDeploymentRecovery', () => {
     });
     expect(deploymentOrchestrator.failDeployment).not.toHaveBeenCalled();
   });
+
+  it('lists recovery candidates for active deployments', async () => {
+    const deploymentService = {
+      getRequestById: jest.fn(),
+      listRequests: jest.fn().mockResolvedValue([
+        {
+          id: 'dep-93',
+          status: DeploymentStatus.Ready,
+          currentStep: 'await-broadcast',
+        },
+        {
+          id: 'dep-94',
+          status: DeploymentStatus.Succeeded,
+          currentStep: 'confirmed-on-chain',
+        },
+      ]),
+    };
+    const coordinator = {
+      readBroadcastHeartbeat: jest.fn().mockResolvedValue(null),
+      snapshot: jest.fn().mockResolvedValue({ phase: 'ready' }),
+      releaseBroadcastWindow: jest.fn(),
+    };
+    const recovery = new StaleDeploymentRecovery(
+      deploymentService as any,
+      {
+        failDeployment: jest.fn(),
+      } as any,
+      coordinator as any,
+      configService as any,
+    );
+
+    await expect(recovery.listCandidates(10)).resolves.toEqual([
+      expect.objectContaining({
+        deploymentId: 'dep-93',
+        snapshotPhase: 'ready',
+        shouldRecover: true,
+      }),
+    ]);
+    expect(deploymentService.listRequests).toHaveBeenCalledWith({
+      includeFailures: true,
+      limit: 10,
+    });
+  });
 });

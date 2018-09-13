@@ -1,6 +1,10 @@
 import { DeploymentController } from './deployment.controller';
 
 describe('DeploymentController', () => {
+  const buildRecovery = () => ({
+    listCandidates: jest.fn(),
+  });
+
   it('normalizes list query flags before delegating to the service', async () => {
     const deploymentService = {
       createRequest: jest.fn(),
@@ -12,15 +16,11 @@ describe('DeploymentController', () => {
       listSummaries: jest.fn().mockResolvedValue([]),
       approveRequest: jest.fn(),
     } as any;
-    const orchestrator = {
-      prepareForBroadcast: jest.fn(),
-    } as any;
     const controller = new DeploymentController(
       deploymentService,
-      {
-        listRecent: jest.fn(),
-      } as any,
-      orchestrator,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await controller.list({
@@ -51,20 +51,13 @@ describe('DeploymentController', () => {
     } as any;
     const controller = new DeploymentController(
       deploymentService,
-      {
-        listRecent: jest.fn(),
-      } as any,
-      {
-        prepareForBroadcast: jest.fn(),
-      } as any,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await expect(
-      controller.approve(
-        'dep-77',
-        'release-manager',
-        'vpn outage required override approval',
-      ),
+      controller.approve('dep-77', 'release-manager', 'vpn outage required override approval'),
     ).resolves.toMatchObject({
       id: 'dep-77',
     });
@@ -76,16 +69,6 @@ describe('DeploymentController', () => {
   });
 
   it('returns recent audit events for a deployment', async () => {
-    const deploymentService = {
-      createRequest: jest.fn(),
-      getRequestById: jest.fn(),
-      getHealth: jest.fn(),
-      getNonceLease: jest.fn(),
-      listNonceLeases: jest.fn(),
-      listRequests: jest.fn(),
-      listSummaries: jest.fn(),
-      approveRequest: jest.fn(),
-    } as any;
     const auditService = {
       listRecent: jest.fn().mockResolvedValue([
         {
@@ -95,11 +78,19 @@ describe('DeploymentController', () => {
       ]),
     } as any;
     const controller = new DeploymentController(
-      deploymentService,
-      auditService,
       {
-        prepareForBroadcast: jest.fn(),
+        createRequest: jest.fn(),
+        getRequestById: jest.fn(),
+        getHealth: jest.fn(),
+        getNonceLease: jest.fn(),
+        listNonceLeases: jest.fn(),
+        listRequests: jest.fn(),
+        listSummaries: jest.fn(),
+        approveRequest: jest.fn(),
       } as any,
+      auditService,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await expect(controller.audit('dep-88', '50')).resolves.toEqual([
@@ -120,22 +111,15 @@ describe('DeploymentController', () => {
       listNonceLeases: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn().mockResolvedValue([
-        {
-          id: 'dep-90',
-          status: 'ready',
-          gasBudgetSource: 'manual-override',
-        },
+        { id: 'dep-90', status: 'ready', gasBudgetSource: 'manual-override' },
       ]),
       approveRequest: jest.fn(),
     } as any;
     const controller = new DeploymentController(
       deploymentService,
-      {
-        listRecent: jest.fn(),
-      } as any,
-      {
-        prepareForBroadcast: jest.fn(),
-      } as any,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await expect(
@@ -145,51 +129,13 @@ describe('DeploymentController', () => {
         limit: '10' as any,
       }),
     ).resolves.toEqual([
-      {
-        id: 'dep-90',
-        status: 'ready',
-        gasBudgetSource: 'manual-override',
-      },
+      { id: 'dep-90', status: 'ready', gasBudgetSource: 'manual-override' },
     ]);
     expect(deploymentService.listSummaries).toHaveBeenCalledWith({
       environment: 'staging',
       includeFailures: false,
       limit: 10,
     });
-  });
-
-  it('keeps gas override annotations in deployment summaries', async () => {
-    const deploymentService = {
-      createRequest: jest.fn(),
-      getRequestById: jest.fn(),
-      getHealth: jest.fn(),
-      getNonceLease: jest.fn(),
-      listNonceLeases: jest.fn(),
-      listRequests: jest.fn(),
-      listSummaries: jest.fn().mockResolvedValue([
-        {
-          id: 'dep-91',
-          status: 'pending',
-          gasBudgetSource: 'network-default',
-          requestedGasPrice: null,
-        },
-      ]),
-      approveRequest: jest.fn(),
-    } as any;
-    const controller = new DeploymentController(
-      deploymentService,
-      { listRecent: jest.fn() } as any,
-      { prepareForBroadcast: jest.fn() } as any,
-    );
-
-    await expect(controller.listSummaries({} as any)).resolves.toEqual([
-      {
-        id: 'dep-91',
-        status: 'pending',
-        gasBudgetSource: 'network-default',
-        requestedGasPrice: null,
-      },
-    ]);
   });
 
   it('returns the deployment health snapshot', async () => {
@@ -208,19 +154,15 @@ describe('DeploymentController', () => {
     } as any;
     const controller = new DeploymentController(
       deploymentService,
-      {
-        listRecent: jest.fn(),
-      } as any,
-      {
-        prepareForBroadcast: jest.fn(),
-      } as any,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await expect(controller.health('dep-99')).resolves.toEqual({
       deploymentId: 'dep-99',
       snapshotPhase: 'broadcasting',
     });
-    expect(deploymentService.getHealth).toHaveBeenCalledWith('dep-99');
   });
 
   it('returns the nonce lease for a deployment', async () => {
@@ -241,13 +183,13 @@ describe('DeploymentController', () => {
       deploymentService,
       { listRecent: jest.fn() } as any,
       { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await expect(controller.nonceLease('dep-100')).resolves.toEqual({
       deploymentId: 'dep-100',
       nonce: 12,
     });
-    expect(deploymentService.getNonceLease).toHaveBeenCalledWith('dep-100');
   });
 
   it('lists nonce leases with filter normalization', async () => {
@@ -265,6 +207,7 @@ describe('DeploymentController', () => {
       deploymentService,
       { listRecent: jest.fn() } as any,
       { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await controller.listNonceLeases('0xabc', 'rinkeby', '15');
@@ -287,10 +230,39 @@ describe('DeploymentController', () => {
       deploymentService,
       { listRecent: jest.fn() } as any,
       { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
     );
 
     await controller.listNonceLeases(undefined, undefined, undefined);
 
     expect(deploymentService.listNonceLeases).toHaveBeenCalledWith(undefined, undefined, undefined);
+  });
+
+  it('lists recovery candidates with an optional limit', async () => {
+    const staleDeploymentRecovery = {
+      listCandidates: jest.fn().mockResolvedValue([
+        { deploymentId: 'dep-stale-1', shouldRecover: true },
+      ]),
+    } as any;
+    const controller = new DeploymentController(
+      {
+        createRequest: jest.fn(),
+        getRequestById: jest.fn(),
+        getHealth: jest.fn(),
+        getNonceLease: jest.fn(),
+        listNonceLeases: jest.fn(),
+        listRequests: jest.fn(),
+        listSummaries: jest.fn(),
+        approveRequest: jest.fn(),
+      } as any,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      staleDeploymentRecovery,
+    );
+
+    await expect(controller.recoveryCandidates('20')).resolves.toEqual([
+      { deploymentId: 'dep-stale-1', shouldRecover: true },
+    ]);
+    expect(staleDeploymentRecovery.listCandidates).toHaveBeenCalledWith(20);
   });
 });

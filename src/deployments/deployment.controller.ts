@@ -4,6 +4,7 @@ import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
 import { DeploymentAuditService } from './deployment-audit.service';
 import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentService } from './deployment.service';
+import { StaleDeploymentRecovery } from './stale-deployment-recovery';
 
 @Controller('deployments')
 export class DeploymentController {
@@ -11,6 +12,7 @@ export class DeploymentController {
     private readonly deploymentService: DeploymentService,
     private readonly deploymentAuditService: DeploymentAuditService,
     private readonly deploymentOrchestrator: DeploymentOrchestrator,
+    private readonly staleDeploymentRecovery: StaleDeploymentRecovery,
   ) {}
 
   @Post()
@@ -76,6 +78,11 @@ export class DeploymentController {
       network as any,
       limit ? Number(limit) : undefined,
     );
+  }
+
+  @Get('recovery-candidates')
+  recoveryCandidates(@Query('limit') limit?: string) {
+    return this.staleDeploymentRecovery.listCandidates(limit ? Number(limit) : undefined);
   }
 
   @Post(':id/approve/:approvedBy')
