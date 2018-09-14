@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DeploymentAuditEntity } from './deployment-audit.entity';
 import { DeploymentRequestEntity } from './deployment-request.entity';
+import { DeploymentTimelineEvent, toDeploymentTimelineEvent } from './deployment-timeline';
 
 const redactedKeys = [
   'signerKeyId',
@@ -45,6 +46,19 @@ export class DeploymentAuditService {
       order: { createdAt: 'DESC' },
       take: this.normalizeLimit(limit),
     });
+  }
+
+  async listTimeline(
+    deploymentId: string,
+    limit = 40,
+  ): Promise<DeploymentTimelineEvent[]> {
+    const audits = await this.auditRepository.find({
+      where: { deploymentId },
+      order: { createdAt: 'ASC' },
+      take: this.normalizeLimit(limit),
+    });
+
+    return audits.map((audit) => toDeploymentTimelineEvent(audit));
   }
 
   private buildPayload(

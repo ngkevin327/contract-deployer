@@ -106,4 +106,12 @@ export class DeploymentController {
       limit ? Number(limit) : undefined,
     );
   }
+
+  @Get(':id/timeline')
+  timeline(@Param('id') id: string, @Query('limit') limit?: string) {
+    return this.deploymentAuditService.listTimeline(
+      id,
+      limit ? Number(limit) : undefined,
+    );
+  }
 }

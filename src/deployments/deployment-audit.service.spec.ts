@@ -220,4 +220,43 @@ describe('DeploymentAuditService', () => {
       }),
     });
   });
+
+  it('maps audit rows into a timeline ordered from oldest to newest', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'audit-1',
+        eventType: 'deployment.ready',
+        createdAt: new Date('2018-09-14T09:00:00-05:00'),
+        payload: {
+          currentStep: 'await-broadcast',
+          phase: 'ready',
+        },
+      },
+      {
+        id: 'audit-2',
+        eventType: 'deployment.broadcasted',
+        createdAt: new Date('2018-09-14T09:05:00-05:00'),
+        payload: {
+          currentStep: 'submitted-to-network',
+          phase: 'broadcasted',
+        },
+      },
+    ] as any);
+
+    await expect(service.listTimeline('dep-90', 40)).resolves.toEqual([
+      expect.objectContaining({
+        id: 'audit-1',
+        summary: 'ready / await-broadcast',
+      }),
+      expect.objectContaining({
+        id: 'audit-2',
+        summary: 'broadcasted / submitted-to-network',
+      }),
+    ]);
+    expect(repository.find).toHaveBeenCalledWith({
+      where: { deploymentId: 'dep-90' },
+      order: { createdAt: 'ASC' },
+      take: 40,
+    });
+  });
 });

@@ -102,6 +102,41 @@ describe('DeploymentController', () => {
     expect(auditService.listRecent).toHaveBeenCalledWith('dep-88', 50);
   });
 
+  it('returns timeline events for a deployment', async () => {
+    const auditService = {
+      listRecent: jest.fn(),
+      listTimeline: jest.fn().mockResolvedValue([
+        {
+          id: 'audit-3',
+          summary: 'ready / await-broadcast',
+        },
+      ]),
+    } as any;
+    const controller = new DeploymentController(
+      {
+        createRequest: jest.fn(),
+        getRequestById: jest.fn(),
+        getHealth: jest.fn(),
+        getNonceLease: jest.fn(),
+        listNonceLeases: jest.fn(),
+        listRequests: jest.fn(),
+        listSummaries: jest.fn(),
+        approveRequest: jest.fn(),
+      } as any,
+      auditService,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(controller.timeline('dep-88', '20')).resolves.toEqual([
+      {
+        id: 'audit-3',
+        summary: 'ready / await-broadcast',
+      },
+    ]);
+    expect(auditService.listTimeline).toHaveBeenCalledWith('dep-88', 20);
+  });
+
   it('returns deployment summaries with normalized filters', async () => {
     const deploymentService = {
       createRequest: jest.fn(),
