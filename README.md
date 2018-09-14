@@ -176,6 +176,55 @@ so retry and lease behavior can be inspected across restarts.
 - critical candidates should normally pair with an operator action within the same review cycle, either forcing recovery or confirming that a worker is still progressing elsewhere.
 - healthy candidates may still be interesting during incident review because they explain why recovery intentionally skipped a request.
 
+## Operator workflow
+
+1. Start with deployment summaries to identify the request, current status, and whether gas overrides or approvals made the request unusual.
+2. Open the health snapshot to compare the stored deployment status with the latest Redis heartbeat and phase snapshot.
+3. Check nonce lease lookup before retrying any request that appears ready or broadcasting, especially if a prior worker may still hold a lease.
+4. Use recovery candidates to separate fresh requests from requests that have likely been abandoned by a worker.
+5. Read the event timeline to confirm whether the request ever became ready, broadcasted, or started confirmation.
+6. Open the raw audit list only after the timeline suggests a sensitive or unexpected transition that needs more detail.
+
+## Timeline interpretation
+
+- `deployment.ready` should usually indicate the request has a signed transaction hash and an active nonce lease.
+- `deployment.broadcasted` should correlate with a Redis snapshot phase of `broadcasting` and a tx hash in metadata.
+- `deployment.confirming` means chain submission happened and the service is waiting on block confirmations.
+- `deployment.succeeded` should follow a confirming event with a confirmed block number in payload or metadata.
+- repeated `deployment.failed` events often mean recovery and retry logic are competing with a slow or unstable network path.
+
+## Recovery playbook
+
+1. If the candidate is `healthy`, leave it alone and review again only if the same deployment remains in the queue unexpectedly long.
+2. If the candidate is `warning`, inspect the timeline before forcing recovery because the worker may simply be behind on writing a heartbeat.
+3. If the candidate is `critical` and there is no nonce lease, the safest next step is usually a manual recovery or retry.
+4. If the candidate is `critical` and a nonce lease is still active, confirm whether the worker is really dead before retrying and burning another nonce.
+5. If the candidate is `critical` with a recent `broadcastedAt` snapshot, review chain state before assuming the request stalled entirely inside the service.
+
+## Incident questions
+
+- Did a production approval expire and then get replaced by an override?
+- Did the request carry a manual gas override that was clipped to a cap or raised to a floor?
+- Did the worker ever reserve a nonce for this request?
+- Did a ready request fail before it emitted a broadcast event?
+- Does the timeline show a clean transition sequence, or are there missing stages that suggest an interrupted worker?
+
+## Review worksheet
+
+1. Record the deployment id, release id, environment, and network.
+2. Record whether the latest timeline event is `ready`, `broadcasted`, `confirming`, `failed`, or `succeeded`.
+3. Record whether the health snapshot shows a heartbeat lag and whether that lag is above the recovery threshold.
+4. Record whether a nonce lease is active, expired, or already released.
+5. Record whether the request used a manual gas override and whether the final budget source matches the request notes.
+6. Record whether the final action was wait, recover, retry, or escalate to engineering.
+7. Record which screen or endpoint gave the decisive signal so the team can improve operator guidance later.
+8. Record whether another deployment on the same wallet or network was active at the same time.
+9. Record whether the request eventually succeeded after the first intervention or required another operator pass.
+10. Record whether the timeline and recovery candidate severity changed after the intervention.
+11. Record whether the final notes are clear enough for the next on-call engineer to follow.
+12. Record whether the intervention changed any operator guidance that should be documented.
+13. Record the final timestamp for the resolved state.
+
 ## Signing notes
 
 - KMS signing aliases should distinguish environment and network tier so testnet activity cannot silently share mainnet key routing

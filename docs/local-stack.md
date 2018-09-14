@@ -30,6 +30,14 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - Restart PostgreSQL to verify startup failures are visible and fast.
 - Remove local RPC connectivity to exercise retry and rollback handling.
 
+## Timeline drill
+
+1. Submit a staging deployment with a small constructor payload.
+2. Approve it if your local policy requires approval.
+3. Run the worker and capture the resulting audit timeline.
+4. Compare the timeline output with the health snapshot to verify that phase names and steps match what Redis reports.
+5. Repeat the same flow with a forced failure so the failure event appears in context after the ready and broadcast entries.
+
 ## Recovery tuning
 
 - `STALE_VALIDATION_THRESHOLD_MS` controls how long validation work may sit idle before recovery marks it failed.
@@ -43,6 +51,49 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - recovery candidate scans should mark requests without any heartbeat as critical because that usually means the worker never reached the stage or died before first contact.
 - a warning candidate means the heartbeat just crossed the threshold and is worth a quick operator look before forcing recovery.
 - local drills should capture at least one healthy, one warning, and one critical candidate so the operator surface can be validated against realistic incident states.
+
+## Suggested operator sequence
+
+1. Read the deployment summary first.
+2. Check the health snapshot.
+3. Inspect the nonce lease if the request ever became ready.
+4. Open the recovery candidate list if the request looks stuck.
+5. Use the timeline before opening the raw audit payloads.
+
+## Local recovery drill
+
+1. Start a deployment and let it reach `ready`.
+2. Stop the worker before it writes a fresh heartbeat.
+3. Wait until the request appears as a warning candidate.
+4. Wait again until the request becomes critical.
+5. Compare the timeline, health snapshot, and nonce lease output before manually recovering the request.
+
+## What to record during drills
+
+- whether the request had an active nonce lease when it first appeared as a warning candidate
+- whether the timeline contained a `deployment.broadcasted` event before recovery
+- whether the health snapshot still showed a fresh Redis phase even after the last worker heartbeat aged out
+- whether recovery released both the broadcast lock and status snapshot before the next retry
+
+## Expected local outcomes
+
+- a healthy candidate should disappear from the stale list once the worker writes another heartbeat
+- a warning candidate should still show enough context to avoid a blind retry
+- a critical candidate should usually line up with either a dead worker or a deliberately paused drill
+- the timeline should remain readable in chronological order even when failures and retries happen close together
+
+## Decision log
+
+- log why you chose to wait instead of recover when a request is only in warning state
+- log whether nonce state influenced the choice to retry or recover
+- log whether the timeline had enough context, or whether you had to fall back to raw audit payloads
+- log whether the health snapshot and timeline agreed on the request phase at the time of the decision
+- log whether the final outcome changed after the next worker poll
+- log whether another local deployment was sharing the same wallet or testnet capacity during the drill
+- log whether the request succeeded after a single intervention or needed another manual step
+- log whether recovery candidate severity dropped after the intervention
+- log whether the recorded notes would be understandable to the next person reviewing the drill
+- log whether the drill suggested any documentation changes
 
 ## Rollback drills
 
