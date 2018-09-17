@@ -227,6 +227,35 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns retry review details for a deployment', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn().mockResolvedValue({
+        deploymentId: 'dep-101',
+        retryAllowed: true,
+      }),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(controller.retryReview('dep-101')).resolves.toEqual({
+      deploymentId: 'dep-101',
+      retryAllowed: true,
+    });
+    expect(deploymentService.getRetryReview).toHaveBeenCalledWith('dep-101');
+  });
+
   it('lists nonce leases with filter normalization', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

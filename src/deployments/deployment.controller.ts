@@ -35,6 +35,11 @@ export class DeploymentController {
     return this.deploymentService.getNonceLease(id);
   }
 
+  @Get(':id/retry-review')
+  retryReview(@Param('id') id: string) {
+    return this.deploymentService.getRetryReview(id);
+  }
+
   @Get()
   list(@Query() query: ListDeploymentsQuery) {
     const includeFailures =

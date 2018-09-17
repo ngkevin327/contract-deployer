@@ -589,6 +589,40 @@ describe('DeploymentService', () => {
     );
   });
 
+  it('reviews retry eligibility for failed deployments', async () => {
+    repository.findOne.mockResolvedValue({
+      id: 'dep-17',
+      status: DeploymentStatus.Failed,
+      attemptCount: 2,
+    } as DeploymentRequestEntity);
+
+    await expect(service.getRetryReview('dep-17')).resolves.toEqual({
+      deploymentId: 'dep-17',
+      status: DeploymentStatus.Failed,
+      attemptCount: 2,
+      maxAttempts: 4,
+      retryAllowed: true,
+      reason: 'retry budget remains',
+    });
+  });
+
+  it('marks retry review as exhausted when attempts hit the cap', async () => {
+    repository.findOne.mockResolvedValue({
+      id: 'dep-18',
+      status: DeploymentStatus.Failed,
+      attemptCount: 4,
+    } as DeploymentRequestEntity);
+
+    await expect(service.getRetryReview('dep-18')).resolves.toEqual({
+      deploymentId: 'dep-18',
+      status: DeploymentStatus.Failed,
+      attemptCount: 4,
+      maxAttempts: 4,
+      retryAllowed: false,
+      reason: 'retry budget exhausted',
+    });
+  });
+
   it('stores null requested gas fields when no override was supplied', async () => {
     const input = {
       releaseId: 'rel-plain',

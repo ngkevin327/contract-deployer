@@ -6,6 +6,7 @@ import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto'
 import { DeploymentEnvironment, TargetNetwork } from './dto/create-deployment-request.dto';
 import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
 import { buildDeploymentHealth, DeploymentHealth } from './deployment-health';
+import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -162,6 +163,13 @@ export class DeploymentService {
     limit?: number,
   ): Promise<NonceLeaseSummary[]> {
     return this.nonceAllocator.listRecentLeases(walletAddress, network, limit);
+  }
+
+  async getRetryReview(id: string): Promise<DeploymentRetryReview> {
+    const deployment = await this.getRequestById(id);
+    const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
+
+    return toDeploymentRetryReview(deployment, maxAttempts);
   }
 
   async markReady(id: string): Promise<DeploymentRequestEntity> {
