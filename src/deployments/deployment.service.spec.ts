@@ -576,16 +576,19 @@ describe('DeploymentService', () => {
 
     await expect(service.listApprovalQueue(10)).resolves.toEqual([
       expect.objectContaining({
-        deploymentId: 'dep-approval-1',
-        waitingMinutes: 30,
-        expiresInMinutes: 15,
-        approvalStatus: 'pending',
-      }),
-      expect.objectContaining({
         deploymentId: 'dep-approval-2',
         approvedWithOverride: true,
         waitingMinutes: 15,
         expiresInMinutes: 5,
+        priority: 'high',
+      }),
+      expect.objectContaining({
+        deploymentId: 'dep-approval-1',
+        waitingMinutes: 30,
+        expiresInMinutes: 15,
+        approvalStatus: 'pending',
+        priority: 'high',
+        approvalAgeBand: 'aging',
       }),
     ]);
     expect(repository.find).toHaveBeenCalledWith({
@@ -631,6 +634,63 @@ describe('DeploymentService', () => {
         approvalStatus: 'expired',
         requestExpired: true,
         expiresInMinutes: -20,
+        priority: 'critical',
+        approvalAgeBand: 'stale',
+      }),
+    ]);
+
+    Date.now = realDateNow;
+  });
+
+  it('keeps normal queue items behind urgent approvals', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-approval-normal',
+        releaseId: 'rel-approval-normal',
+        contractName: 'TreasuryVault',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Pending,
+        currentStep: null,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        approvalRequestedAt: new Date('2018-09-18T08:35:00-05:00'),
+        approvalExpiresAt: new Date('2018-09-18T09:20:00-05:00'),
+        createdAt: new Date('2018-09-18T08:35:00-05:00'),
+      },
+      {
+        id: 'dep-approval-urgent',
+        releaseId: 'rel-approval-urgent',
+        contractName: 'RewardsVault',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Pending,
+        currentStep: null,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        approvalRequestedAt: new Date('2018-09-18T08:25:00-05:00'),
+        approvalExpiresAt: new Date('2018-09-18T08:43:00-05:00'),
+        createdAt: new Date('2018-09-18T08:25:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-18T08:38:00-05:00').getTime());
+
+    await expect(service.listApprovalQueue()).resolves.toEqual([
+      expect.objectContaining({
+        deploymentId: 'dep-approval-urgent',
+        priority: 'high',
+        requiresAttention: true,
+      }),
+      expect.objectContaining({
+        deploymentId: 'dep-approval-normal',
+        priority: 'normal',
+        requiresAttention: false,
       }),
     ]);
 

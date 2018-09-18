@@ -15,7 +15,11 @@ export interface ApprovalQueueEntry {
   approvalStatus: 'pending' | 'expired' | 'approved' | 'not-required' | 'unknown';
   approvedBy: string | null;
   approvedWithOverride: boolean;
+  overrideReasonRecorded: boolean;
   requestExpired: boolean;
+  priority: 'normal' | 'high' | 'critical';
+  approvalAgeBand: 'fresh' | 'aging' | 'stale';
+  requiresAttention: boolean;
   status: DeploymentStatus;
 }
 
@@ -47,6 +51,13 @@ export function toApprovalQueueEntry(
     requestExpired && rawApprovalStatus === 'pending'
       ? 'expired'
       : rawApprovalStatus;
+  const priority = getQueuePriority(
+    deployment.environment,
+    approvalStatus,
+    waitingMinutes,
+    expiresInMinutes,
+  );
+  const approvalAgeBand = getApprovalAgeBand(waitingMinutes, requestExpired);
 
   return {
     deploymentId: deployment.id,
@@ -63,7 +74,47 @@ export function toApprovalQueueEntry(
     approvalStatus: approvalStatus as ApprovalQueueEntry['approvalStatus'],
     approvedBy: deployment.approvedBy,
     approvedWithOverride,
+    overrideReasonRecorded: Boolean(deployment.approvalOverrideReason),
     requestExpired,
+    priority,
+    approvalAgeBand,
+    requiresAttention: priority !== 'normal',
     status: deployment.status,
   };
+}
+
+function getQueuePriority(
+  environment: string,
+  approvalStatus: string,
+  waitingMinutes: number,
+  expiresInMinutes: number | null,
+): ApprovalQueueEntry['priority'] {
+  if (approvalStatus === 'expired') {
+    return 'critical';
+  }
+
+  if (environment === 'production' && expiresInMinutes !== null && expiresInMinutes <= 10) {
+    return 'high';
+  }
+
+  if (waitingMinutes >= 30) {
+    return 'high';
+  }
+
+  return 'normal';
+}
+
+function getApprovalAgeBand(
+  waitingMinutes: number,
+  requestExpired: boolean,
+): ApprovalQueueEntry['approvalAgeBand'] {
+  if (requestExpired || waitingMinutes >= 45) {
+    return 'stale';
+  }
+
+  if (waitingMinutes >= 10) {
+    return 'aging';
+  }
+
+  return 'fresh';
 }

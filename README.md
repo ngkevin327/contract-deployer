@@ -76,6 +76,11 @@ progress a request past the preflight stages in higher environments.
 - `staging` keeps approvals open longer because smoke deploys are commonly queued behind shared testnet dependencies.
 - `production` approvals expire faster and disallow concurrent deployment windows so a single release train owns the nonce budget.
 - teams should treat approval overrides as incident-only actions and persist a short reason with the approval record.
+- the approval queue should sort expired requests ahead of soon-to-expire production requests, then fall back to oldest waiting requests.
+- queue consumers should treat `requiresAttention` as an operator signal, not as an automatic approval trigger.
+- override metadata belongs in the queue only as a boolean marker so dashboards can flag unusual requests without exposing the full reason everywhere.
+- aging queue entries are often a release-coordination problem rather than an infrastructure problem; the queue should make that visible before workers start failing requests.
+- a healthy queue view needs both elapsed waiting time and time-to-expiry because those values drive different operator decisions.
 
 ## Recommended local overrides
 

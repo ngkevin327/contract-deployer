@@ -159,6 +159,7 @@ export class DeploymentService {
     return deployments
       .filter((deployment) => this.requiresManualApproval(deployment.environment))
       .map((deployment) => toApprovalQueueEntry(deployment))
+      .sort((left, right) => this.compareApprovalQueueEntries(left, right))
       .filter((deployment) => deployment.approvalStatus !== 'approved');
   }
 
@@ -454,5 +455,27 @@ export class DeploymentService {
     }
 
     return Math.min(limit, 100);
+  }
+
+  private compareApprovalQueueEntries(
+    left: ApprovalQueueEntry,
+    right: ApprovalQueueEntry,
+  ): number {
+    const priorityWeights: Record<ApprovalQueueEntry['priority'], number> = {
+      critical: 0,
+      high: 1,
+      normal: 2,
+    };
+    const priorityDifference = priorityWeights[left.priority] - priorityWeights[right.priority];
+
+    if (priorityDifference !== 0) {
+      return priorityDifference;
+    }
+
+    if (left.waitingMinutes !== right.waitingMinutes) {
+      return right.waitingMinutes - left.waitingMinutes;
+    }
+
+    return left.requestedAt.getTime() - right.requestedAt.getTime();
   }
 }
