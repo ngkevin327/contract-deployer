@@ -329,4 +329,38 @@ describe('DeploymentController', () => {
     ]);
     expect(staleDeploymentRecovery.listCandidates).toHaveBeenCalledWith(20);
   });
+
+  it('returns the approval queue with a normalized limit', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listApprovalQueue: jest.fn().mockResolvedValue([
+        {
+          deploymentId: 'dep-approval-1',
+          approvalStatus: 'pending',
+        },
+      ]),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(controller.approvalQueue('12')).resolves.toEqual([
+      {
+        deploymentId: 'dep-approval-1',
+        approvalStatus: 'pending',
+      },
+    ]);
+    expect(deploymentService.listApprovalQueue).toHaveBeenCalledWith(12);
+  });
 });

@@ -520,6 +520,123 @@ describe('DeploymentService', () => {
     ]);
   });
 
+  it('lists pending approvals in oldest-first queue order', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-approval-1',
+        releaseId: 'rel-approval-1',
+        contractName: 'TreasuryVault',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Pending,
+        currentStep: null,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        approvalRequestedAt: new Date('2018-09-18T08:10:00-05:00'),
+        approvalExpiresAt: new Date('2018-09-18T08:55:00-05:00'),
+        createdAt: new Date('2018-09-18T08:10:00-05:00'),
+      },
+      {
+        id: 'dep-approval-2',
+        releaseId: 'rel-approval-2',
+        contractName: 'RewardsVault',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Pending,
+        currentStep: null,
+        metadata: {
+          approvalStatus: 'pending',
+          approvedWithOverride: true,
+        },
+        approvalRequestedAt: new Date('2018-09-18T08:25:00-05:00'),
+        approvalExpiresAt: new Date('2018-09-18T08:45:00-05:00'),
+        createdAt: new Date('2018-09-18T08:25:00-05:00'),
+      },
+      {
+        id: 'dep-approval-3',
+        releaseId: 'rel-approval-3',
+        contractName: 'CanaryVault',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Development,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Pending,
+        currentStep: null,
+        metadata: {
+          approvalStatus: 'not-required',
+        },
+        createdAt: new Date('2018-09-18T08:30:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-18T08:40:00-05:00').getTime());
+
+    await expect(service.listApprovalQueue(10)).resolves.toEqual([
+      expect.objectContaining({
+        deploymentId: 'dep-approval-1',
+        waitingMinutes: 30,
+        expiresInMinutes: 15,
+        approvalStatus: 'pending',
+      }),
+      expect.objectContaining({
+        deploymentId: 'dep-approval-2',
+        approvedWithOverride: true,
+        waitingMinutes: 15,
+        expiresInMinutes: 5,
+      }),
+    ]);
+    expect(repository.find).toHaveBeenCalledWith({
+      where: {
+        status: DeploymentStatus.Pending,
+      },
+      order: {
+        approvalRequestedAt: 'ASC',
+        createdAt: 'ASC',
+      },
+      take: 10,
+    });
+
+    Date.now = realDateNow;
+  });
+
+  it('marks expired approvals inside the queue summary', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-approval-expired',
+        releaseId: 'rel-approval-expired',
+        contractName: 'TreasuryVault',
+        requestedBy: 'release-operator',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Pending,
+        currentStep: 'waiting-approval',
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        approvalRequestedAt: new Date('2018-09-18T07:20:00-05:00'),
+        approvalExpiresAt: new Date('2018-09-18T07:40:00-05:00'),
+        createdAt: new Date('2018-09-18T07:20:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-18T08:00:00-05:00').getTime());
+
+    await expect(service.listApprovalQueue()).resolves.toEqual([
+      expect.objectContaining({
+        deploymentId: 'dep-approval-expired',
+        approvalStatus: 'expired',
+        requestExpired: true,
+        expiresInMinutes: -20,
+      }),
+    ]);
+
+    Date.now = realDateNow;
+  });
+
   it('builds deployment health from coordinator heartbeat and snapshot state', async () => {
     const deployment = {
       id: 'dep-14',

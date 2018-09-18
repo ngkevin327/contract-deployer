@@ -1,3 +1,4 @@
+import { ApprovalQueueEntry, toApprovalQueueEntry } from './approval-queue-entry';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -141,6 +142,24 @@ export class DeploymentService {
     const deployments = await this.listRequests(query);
 
     return deployments.map((deployment) => toDeploymentSummary(deployment));
+  }
+
+  async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
+    const deployments = await this.deploymentRepository.find({
+      where: {
+        status: DeploymentStatus.Pending,
+      },
+      order: {
+        approvalRequestedAt: 'ASC',
+        createdAt: 'ASC',
+      },
+      take: this.normalizeListLimit(limit),
+    });
+
+    return deployments
+      .filter((deployment) => this.requiresManualApproval(deployment.environment))
+      .map((deployment) => toApprovalQueueEntry(deployment))
+      .filter((deployment) => deployment.approvalStatus !== 'approved');
   }
 
   async getHealth(id: string): Promise<DeploymentHealth> {

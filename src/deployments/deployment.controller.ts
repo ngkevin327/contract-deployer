@@ -90,6 +90,11 @@ export class DeploymentController {
     return this.staleDeploymentRecovery.listCandidates(limit ? Number(limit) : undefined);
   }
 
+  @Get('approval-queue')
+  approvalQueue(@Query('limit') limit?: string) {
+    return this.deploymentService.listApprovalQueue(limit ? Number(limit) : undefined);
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
