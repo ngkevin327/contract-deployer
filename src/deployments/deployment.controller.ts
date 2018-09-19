@@ -40,6 +40,11 @@ export class DeploymentController {
     return this.deploymentService.getRetryReview(id);
   }
 
+  @Get(':id/approval')
+  approval(@Param('id') id: string) {
+    return this.deploymentService.getApprovalSnapshot(id);
+  }
+
   @Get()
   list(@Query() query: ListDeploymentsQuery) {
     const includeFailures =

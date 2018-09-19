@@ -800,6 +800,99 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('returns an approval snapshot for pending manual approvals', async () => {
+    repository.findOne.mockResolvedValue({
+      id: 'dep-approval-snapshot',
+      environment: DeploymentEnvironment.Staging,
+      metadata: {
+        approvalStatus: 'pending',
+        approvedWithOverride: false,
+      },
+      approvedAt: null,
+      approvedBy: null,
+      approvalRequestedAt: new Date('2018-09-19T12:00:00-05:00'),
+      approvalExpiresAt: new Date('2018-09-19T12:45:00-05:00'),
+      createdAt: new Date('2018-09-19T12:00:00-05:00'),
+      approvalOverrideReason: null,
+    } as DeploymentRequestEntity);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-19T12:10:00-05:00').getTime());
+
+    await expect(service.getApprovalSnapshot('dep-approval-snapshot')).resolves.toEqual(
+      expect.objectContaining({
+        deploymentId: 'dep-approval-snapshot',
+        approvalRequired: true,
+        approvalStatus: 'pending',
+        canPrepare: false,
+        expiresInMinutes: 35,
+        waitingMinutes: 10,
+      }),
+    );
+
+    Date.now = realDateNow;
+  });
+
+  it('reports expired approvals as not ready for preparation', async () => {
+    repository.findOne.mockResolvedValue({
+      id: 'dep-approval-expired-snapshot',
+      environment: DeploymentEnvironment.Production,
+      metadata: {
+        approvalStatus: 'pending',
+      },
+      approvedAt: null,
+      approvedBy: null,
+      approvalRequestedAt: new Date('2018-09-19T07:45:00-05:00'),
+      approvalExpiresAt: new Date('2018-09-19T08:05:00-05:00'),
+      createdAt: new Date('2018-09-19T07:45:00-05:00'),
+      approvalOverrideReason: null,
+    } as DeploymentRequestEntity);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-19T08:20:00-05:00').getTime());
+
+    await expect(
+      service.getApprovalSnapshot('dep-approval-expired-snapshot'),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        approvalStatus: 'expired',
+        canPrepare: false,
+        expiresInMinutes: -15,
+      }),
+    );
+
+    Date.now = realDateNow;
+  });
+
+  it('returns a prepare-ready approval snapshot after approval', async () => {
+    repository.findOne.mockResolvedValue({
+      id: 'dep-approval-approved-snapshot',
+      environment: DeploymentEnvironment.Production,
+      metadata: {
+        approvalStatus: 'approved',
+        approvedWithOverride: true,
+      },
+      approvedAt: new Date('2018-09-19T15:02:00-05:00'),
+      approvedBy: 'release-manager',
+      approvalRequestedAt: new Date('2018-09-19T14:55:00-05:00'),
+      approvalExpiresAt: new Date('2018-09-19T15:15:00-05:00'),
+      createdAt: new Date('2018-09-19T14:55:00-05:00'),
+      approvalOverrideReason: 'late hotfix train',
+    } as DeploymentRequestEntity);
+
+    await expect(
+      service.getApprovalSnapshot('dep-approval-approved-snapshot'),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        approvalStatus: 'approved',
+        approvedWithOverride: true,
+        overrideReasonRecorded: true,
+        canPrepare: true,
+        approvedBy: 'release-manager',
+      }),
+    );
+  });
+
   it('stores null requested gas fields when no override was supplied', async () => {
     const input = {
       releaseId: 'rel-plain',

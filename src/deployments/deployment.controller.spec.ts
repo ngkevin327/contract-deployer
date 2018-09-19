@@ -256,6 +256,38 @@ describe('DeploymentController', () => {
     expect(deploymentService.getRetryReview).toHaveBeenCalledWith('dep-101');
   });
 
+  it('returns approval details for a deployment', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn(),
+      getApprovalSnapshot: jest.fn().mockResolvedValue({
+        deploymentId: 'dep-approval-1',
+        approvalStatus: 'pending',
+        canPrepare: false,
+      }),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(controller.approval('dep-approval-1')).resolves.toEqual({
+      deploymentId: 'dep-approval-1',
+      approvalStatus: 'pending',
+      canPrepare: false,
+    });
+    expect(deploymentService.getApprovalSnapshot).toHaveBeenCalledWith('dep-approval-1');
+  });
+
   it('lists nonce leases with filter normalization', async () => {
     const deploymentService = {
       createRequest: jest.fn(),
