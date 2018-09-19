@@ -69,6 +69,9 @@ progress a request past the preflight stages in higher environments.
 - stale thresholds should move together when operators change them, otherwise recovery will classify a healthy request as idle.
 - the worker now traps `SIGINT` and `SIGTERM` so local shutdown does not abandon an in-flight drain halfway through nonce reservation or approval checks.
 - duplicate picks for the same deployment id are dropped inside the worker process before they can compete for the same request.
+- requests that still have a live approval window should be deferred by the worker rather than marked failed, otherwise the failure queue becomes a proxy for release coordination.
+- expired approvals should continue into the normal failure path so operators get a clear signal that the request needs manual attention or re-approval.
+- development requests should skip the approval deferral check entirely because they are intentionally self-serve.
 
 ## Approval policy guide
 

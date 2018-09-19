@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DeploymentOrchestrator } from './deployment-orchestrator';
+import { DeploymentEnvironment } from './dto/create-deployment-request.dto';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
 
@@ -51,6 +52,11 @@ export class DeploymentWorker {
     this.activeDeploymentIds.add(deployment.id);
 
     try {
+      if (await this.shouldDeferForApproval(deployment.id)) {
+        this.logger.log(`Deferred deployment ${deployment.id} until manual approval is complete`);
+        return false;
+      }
+
       await this.runWithRetry(deployment.id);
       this.logger.log(`Prepared deployment ${deployment.id} for broadcast`);
       return true;
@@ -84,6 +90,32 @@ export class DeploymentWorker {
         await this.wait(retryDelayMs * attempt);
       }
     }
+  }
+
+  private async shouldDeferForApproval(deploymentId: string): Promise<boolean> {
+    const deployment = await this.deploymentService.getRequestById(deploymentId);
+
+    if (!this.requiresManualApproval(deployment.environment)) {
+      return false;
+    }
+
+    if (deployment.approvedAt) {
+      return false;
+    }
+
+    if (deployment.approvalExpiresAt && deployment.approvalExpiresAt.getTime() <= Date.now()) {
+      return false;
+    }
+
+    return true;
+  }
+
+  private requiresManualApproval(environment: DeploymentEnvironment): boolean {
+    if (environment === DeploymentEnvironment.Production) {
+      return true;
+    }
+
+    return environment === DeploymentEnvironment.Staging;
   }
 
   private wait(delayMs: number): Promise<void> {

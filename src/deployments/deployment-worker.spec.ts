@@ -1,4 +1,5 @@
 import { DeploymentWorker } from './deployment-worker';
+import { DeploymentEnvironment } from './dto/create-deployment-request.dto';
 import { DeploymentStatus } from './deployment-request.entity';
 
 describe('DeploymentWorker', () => {
@@ -14,6 +15,11 @@ describe('DeploymentWorker', () => {
           status: DeploymentStatus.Pending,
         },
       ]),
+      getRequestById: jest.fn().mockResolvedValue({
+        environment: DeploymentEnvironment.Development,
+        approvedAt: null,
+        approvalExpiresAt: null,
+      }),
     } as any;
     const orchestrator = {
       prepareForBroadcast: jest.fn().mockResolvedValue(undefined),
@@ -51,6 +57,7 @@ describe('DeploymentWorker', () => {
     const worker = new DeploymentWorker(
       {
         listRequests: jest.fn(),
+        getRequestById: jest.fn(),
       } as any,
       {
         prepareForBroadcast: jest.fn(),
@@ -72,6 +79,11 @@ describe('DeploymentWorker', () => {
   it('marks deployments failed when preparation raises an error', async () => {
     const deploymentService = {
       listRequests: jest.fn(),
+      getRequestById: jest.fn().mockResolvedValue({
+        environment: DeploymentEnvironment.Staging,
+        approvedAt: new Date('2018-09-19T09:00:00-05:00'),
+        approvalExpiresAt: new Date('2018-09-19T09:45:00-05:00'),
+      }),
     } as any;
     const orchestrator = {
       prepareForBroadcast: jest.fn().mockRejectedValue(new Error('approval still pending')),
@@ -112,6 +124,11 @@ describe('DeploymentWorker', () => {
 
     const deploymentService = {
       listRequests: jest.fn(),
+      getRequestById: jest.fn().mockResolvedValue({
+        environment: DeploymentEnvironment.Development,
+        approvedAt: null,
+        approvalExpiresAt: null,
+      }),
     } as any;
     const orchestrator = {
       prepareForBroadcast: jest.fn()
@@ -155,6 +172,11 @@ describe('DeploymentWorker', () => {
 
     const deploymentService = {
       listRequests: jest.fn(),
+      getRequestById: jest.fn().mockResolvedValue({
+        environment: DeploymentEnvironment.Development,
+        approvedAt: null,
+        approvalExpiresAt: null,
+      }),
     } as any;
     let releasePrepare!: () => void;
     const orchestrator = {
@@ -198,5 +220,134 @@ describe('DeploymentWorker', () => {
     expect(orchestrator.prepareForBroadcast).toHaveBeenCalledTimes(1);
 
     jest.useRealTimers();
+  });
+
+  it('defers staging deployments that are still waiting for approval', async () => {
+    const deploymentService = {
+      listRequests: jest.fn(),
+      getRequestById: jest.fn().mockResolvedValue({
+        id: 'dep-107',
+        environment: DeploymentEnvironment.Staging,
+        approvedAt: null,
+        approvalExpiresAt: new Date('2018-09-19T10:30:00-05:00'),
+      }),
+    } as any;
+    const orchestrator = {
+      prepareForBroadcast: jest.fn(),
+      failDeployment: jest.fn(),
+    } as any;
+    const worker = new DeploymentWorker(
+      deploymentService,
+      orchestrator,
+      {
+        get: jest.fn(),
+      } as any,
+    );
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-19T10:00:00-05:00').getTime());
+
+    await expect(
+      worker.processDeployment({
+        id: 'dep-107',
+        status: DeploymentStatus.Pending,
+      }),
+    ).resolves.toBe(false);
+    expect(deploymentService.getRequestById).toHaveBeenCalledWith('dep-107');
+    expect(orchestrator.prepareForBroadcast).not.toHaveBeenCalled();
+    expect(orchestrator.failDeployment).not.toHaveBeenCalled();
+
+    Date.now = realDateNow;
+  });
+
+  it('continues processing once a production deployment has been approved', async () => {
+    const deploymentService = {
+      listRequests: jest.fn(),
+      getRequestById: jest.fn().mockResolvedValue({
+        id: 'dep-108',
+        environment: DeploymentEnvironment.Production,
+        approvedAt: new Date('2018-09-19T15:00:00-05:00'),
+        approvalExpiresAt: new Date('2018-09-19T15:20:00-05:00'),
+      }),
+    } as any;
+    const orchestrator = {
+      prepareForBroadcast: jest.fn().mockResolvedValue(undefined),
+      failDeployment: jest.fn(),
+    } as any;
+    const worker = new DeploymentWorker(
+      deploymentService,
+      orchestrator,
+      {
+        get: jest.fn().mockImplementation((key: string) => {
+          if (key === 'runtime.workerRetryLimit') {
+            return 1;
+          }
+
+          if (key === 'runtime.workerRetryDelayMs') {
+            return 1;
+          }
+
+          return undefined;
+        }),
+      } as any,
+    );
+
+    await expect(
+      worker.processDeployment({
+        id: 'dep-108',
+        status: DeploymentStatus.Pending,
+      }),
+    ).resolves.toBe(true);
+    expect(orchestrator.prepareForBroadcast).toHaveBeenCalledWith('dep-108');
+  });
+
+  it('lets expired approvals fall through to the normal failure path', async () => {
+    const deploymentService = {
+      listRequests: jest.fn(),
+      getRequestById: jest.fn().mockResolvedValue({
+        id: 'dep-109',
+        environment: DeploymentEnvironment.Staging,
+        approvedAt: null,
+        approvalExpiresAt: new Date('2018-09-19T08:45:00-05:00'),
+      }),
+    } as any;
+    const orchestrator = {
+      prepareForBroadcast: jest.fn().mockRejectedValue(new Error('approval window expired')),
+      failDeployment: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const worker = new DeploymentWorker(
+      deploymentService,
+      orchestrator,
+      {
+        get: jest.fn().mockImplementation((key: string) => {
+          if (key === 'runtime.workerRetryLimit') {
+            return 1;
+          }
+
+          if (key === 'runtime.workerRetryDelayMs') {
+            return 1;
+          }
+
+          return undefined;
+        }),
+      } as any,
+    );
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-19T09:00:00-05:00').getTime());
+
+    await expect(
+      worker.processDeployment({
+        id: 'dep-109',
+        status: DeploymentStatus.Pending,
+      }),
+    ).resolves.toBe(false);
+    expect(orchestrator.prepareForBroadcast).toHaveBeenCalledWith('dep-109');
+    expect(orchestrator.failDeployment).toHaveBeenCalledWith(
+      'dep-109',
+      'approval window expired',
+    );
+
+    Date.now = realDateNow;
   });
 });
