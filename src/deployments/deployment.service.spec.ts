@@ -344,6 +344,14 @@ describe('DeploymentService', () => {
     await expect(service.approveRequest('dep-6b', 'release-manager')).rejects.toBeInstanceOf(
       BadRequestException,
     );
+    expect(repository.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          approvalStatus: 'expired',
+          approvalExpiredAt: expect.any(String),
+        }),
+      }),
+    );
 
     Date.now = realNow;
   });
@@ -400,6 +408,68 @@ describe('DeploymentService', () => {
         phase: 'broadcasted',
       }),
     });
+  });
+
+  it('persists expired approval metadata before rejecting markReady', async () => {
+    const deployment = {
+      id: 'dep-approval-expired-ready',
+      requestedBy: 'platform-release',
+      network: TargetNetwork.Mainnet,
+      environment: DeploymentEnvironment.Production,
+      status: DeploymentStatus.Pending,
+      attemptCount: 0,
+      approvedAt: null,
+      approvalExpiresAt: new Date('2018-09-20T08:15:00-05:00'),
+      metadata: {
+        approvalStatus: 'pending',
+      },
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value as DeploymentRequestEntity);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-20T08:20:00-05:00').getTime());
+
+    await expect(service.markReady('dep-approval-expired-ready')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(repository.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          approvalStatus: 'expired',
+          approvalExpiredAt: expect.any(String),
+        }),
+      }),
+    );
+
+    Date.now = realDateNow;
+  });
+
+  it('keeps markReady blocked on manual approval while the window is still open', async () => {
+    const deployment = {
+      id: 'dep-approval-open-ready',
+      requestedBy: 'platform-release',
+      network: TargetNetwork.Rinkeby,
+      environment: DeploymentEnvironment.Staging,
+      status: DeploymentStatus.Pending,
+      attemptCount: 0,
+      approvedAt: null,
+      approvalExpiresAt: new Date('2018-09-20T09:00:00-05:00'),
+      metadata: {
+        approvalStatus: 'pending',
+      },
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-20T08:40:00-05:00').getTime());
+
+    await expect(service.markReady('dep-approval-open-ready')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(repository.save).not.toHaveBeenCalled();
+
+    Date.now = realDateNow;
   });
 
   it('moves broadcasting deployments into confirming before success is recorded', async () => {

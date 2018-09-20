@@ -84,6 +84,8 @@ progress a request past the preflight stages in higher environments.
 - override metadata belongs in the queue only as a boolean marker so dashboards can flag unusual requests without exposing the full reason everywhere.
 - aging queue entries are often a release-coordination problem rather than an infrastructure problem; the queue should make that visible before workers start failing requests.
 - a healthy queue view needs both elapsed waiting time and time-to-expiry because those values drive different operator decisions.
+- once an approval expires, the deployment record should persist that transition in metadata so downstream tooling does not keep showing a misleading `pending` state.
+- `markReady` should reject expired approvals with the same persisted metadata shape that an approval endpoint uses, otherwise API views and worker behavior drift apart.
 
 ## Recommended local overrides
 

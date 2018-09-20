@@ -1,4 +1,5 @@
 import { ApprovalQueueEntry, toApprovalQueueEntry } from './approval-queue-entry';
+import { buildExpiredApprovalMetadata, isApprovalExpired } from './approval-status';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -208,6 +209,12 @@ export class DeploymentService {
   async markReady(id: string): Promise<DeploymentRequestEntity> {
     const deployment = await this.getRequestById(id);
 
+    if (this.requiresManualApproval(deployment.environment) && isApprovalExpired(deployment)) {
+      deployment.metadata = buildExpiredApprovalMetadata(deployment.metadata);
+      await this.deploymentRepository.save(deployment);
+      throw new BadRequestException(`Deployment ${deployment.id} approval window expired`);
+    }
+
     if (this.requiresManualApproval(deployment.environment) && !deployment.approvedAt) {
       throw new BadRequestException(`Deployment ${deployment.id} requires manual approval`);
     }
@@ -277,6 +284,8 @@ export class DeploymentService {
     }
 
     if (deployment.approvalExpiresAt && deployment.approvalExpiresAt.getTime() < Date.now()) {
+      deployment.metadata = buildExpiredApprovalMetadata(deployment.metadata);
+      await this.deploymentRepository.save(deployment);
       throw new BadRequestException(`Deployment ${deployment.id} approval window expired`);
     }
 

@@ -1,3 +1,4 @@
+import { resolveApprovalStatus } from './approval-status';
 import { DeploymentRequestEntity } from './deployment-request.entity';
 
 export interface DeploymentApprovalSnapshot {
@@ -21,13 +22,6 @@ export function toDeploymentApprovalSnapshot(
   approvalRequired: boolean,
   now = new Date(Date.now()),
 ): DeploymentApprovalSnapshot {
-  const metadata = deployment.metadata || {};
-  const rawStatus =
-    typeof metadata.approvalStatus === 'string'
-      ? metadata.approvalStatus
-      : approvalRequired
-        ? 'unknown'
-        : 'not-required';
   const expiresInMinutes = deployment.approvalExpiresAt
     ? Math.floor((deployment.approvalExpiresAt.getTime() - now.getTime()) / 60000)
     : null;
@@ -36,12 +30,8 @@ export function toDeploymentApprovalSnapshot(
     0,
     Math.floor((now.getTime() - waitingStart.getTime()) / 60000),
   );
-  const approvalExpired =
-    approvalRequired &&
-    !deployment.approvedAt &&
-    Boolean(deployment.approvalExpiresAt) &&
-    deployment.approvalExpiresAt!.getTime() <= now.getTime();
-  const approvalStatus = approvalExpired ? 'expired' : rawStatus;
+  const approvalStatus = resolveApprovalStatus(deployment, approvalRequired, now);
+  const metadata = deployment.metadata || {};
   const approvedWithOverride =
     typeof metadata.approvedWithOverride === 'boolean'
       ? metadata.approvedWithOverride
