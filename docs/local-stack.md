@@ -38,6 +38,16 @@ It does not simulate mainnet latency, signer permissions, or production approval
 4. Compare the timeline output with the health snapshot to verify that phase names and steps match what Redis reports.
 5. Repeat the same flow with a forced failure so the failure event appears in context after the ready and broadcast entries.
 
+## Approval drill
+
+1. Create a staging deployment and leave it pending without approving it yet.
+2. Check `GET /deployments/approval-queue` to confirm the request appears with queue priority metadata.
+3. Check `GET /deployments/:id/approval` to confirm the single-deployment snapshot agrees with the queue.
+4. Approve the request and confirm the worker stops deferring it.
+5. Repeat the drill with an intentionally expired request so the API reports `expired` instead of `pending`.
+6. Record whether the queue priority changed before the approval actually expired.
+7. Record whether a production request near expiry surfaced as `high` priority without becoming failed.
+
 ## Recovery tuning
 
 - `STALE_VALIDATION_THRESHOLD_MS` controls how long validation work may sit idle before recovery marks it failed.

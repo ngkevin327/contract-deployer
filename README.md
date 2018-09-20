@@ -86,6 +86,16 @@ progress a request past the preflight stages in higher environments.
 - a healthy queue view needs both elapsed waiting time and time-to-expiry because those values drive different operator decisions.
 - once an approval expires, the deployment record should persist that transition in metadata so downstream tooling does not keep showing a misleading `pending` state.
 - `markReady` should reject expired approvals with the same persisted metadata shape that an approval endpoint uses, otherwise API views and worker behavior drift apart.
+- operators can work from either the queue-oriented endpoint or the per-deployment approval snapshot depending on whether they are triaging many requests or validating one request before approval.
+
+## Approval endpoints
+
+- `GET /deployments/approval-queue` lists pending approvals with urgency metadata.
+- `GET /deployments/:id/approval` returns the current approval state for a single deployment.
+- `POST /deployments/:id/approve/:approvedBy` stores the approver and any incident-only override reason.
+- see `docs/approval-operations.md` for the operator workflow and local validation drill.
+- queue consumers should keep expired approvals separate from open pending approvals so backlog counts remain meaningful.
+- approval snapshots are a better fit than raw deployment records when a dashboard only needs operator-facing approval state.
 
 ## Recommended local overrides
 
