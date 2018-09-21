@@ -241,11 +241,50 @@ describe('StaleDeploymentRecovery', () => {
         snapshotPhase: 'ready',
         shouldRecover: true,
         severity: 'critical',
+        signalSource: 'snapshot',
       }),
     ]);
     expect(deploymentService.listRequests).toHaveBeenCalledWith({
       includeFailures: true,
       limit: 10,
     });
+  });
+
+  it('keeps recovery candidates healthy when snapshot activity is newer than the heartbeat', async () => {
+    const deploymentService = {
+      getRequestById: jest.fn(),
+      listRequests: jest.fn().mockResolvedValue([
+        {
+          id: 'dep-95',
+          status: DeploymentStatus.Broadcasting,
+          currentStep: 'submitted-to-network',
+        },
+      ]),
+    };
+    const coordinator = {
+      readBroadcastHeartbeat: jest.fn().mockResolvedValue(Date.now() - 200000),
+      snapshot: jest.fn().mockResolvedValue({
+        phase: 'broadcasting',
+        broadcastedAt: Date.now() - 20000,
+      }),
+      releaseBroadcastWindow: jest.fn(),
+    };
+    const recovery = new StaleDeploymentRecovery(
+      deploymentService as any,
+      {
+        failDeployment: jest.fn(),
+      } as any,
+      coordinator as any,
+      configService as any,
+    );
+
+    await expect(recovery.listCandidates(10)).resolves.toEqual([
+      expect.objectContaining({
+        deploymentId: 'dep-95',
+        shouldRecover: false,
+        severity: 'healthy',
+        signalSource: 'snapshot',
+      }),
+    ]);
   });
 });

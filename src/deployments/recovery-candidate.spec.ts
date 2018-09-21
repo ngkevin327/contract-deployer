@@ -10,7 +10,9 @@ describe('toRecoveryCandidate', () => {
         currentStep: 'await-broadcast',
       } as any,
       1000,
-      'ready',
+      {
+        phase: 'ready',
+      },
       1000,
       1500,
     );
@@ -20,6 +22,7 @@ describe('toRecoveryCandidate', () => {
         deploymentId: 'dep-1',
         shouldRecover: false,
         severity: 'healthy',
+        signalSource: 'heartbeat',
       }),
     );
   });
@@ -32,7 +35,9 @@ describe('toRecoveryCandidate', () => {
         currentStep: 'submitted-to-network',
       } as any,
       1000,
-      'broadcasting',
+      {
+        phase: 'broadcasting',
+      },
       1000,
       2200,
     );
@@ -41,6 +46,7 @@ describe('toRecoveryCandidate', () => {
       expect.objectContaining({
         shouldRecover: true,
         severity: 'warning',
+        signalSource: 'heartbeat',
       }),
     );
   });
@@ -53,7 +59,7 @@ describe('toRecoveryCandidate', () => {
         currentStep: 'validate-manifest',
       } as any,
       null,
-      null,
+      {},
       1000,
       3000,
     );
@@ -62,6 +68,7 @@ describe('toRecoveryCandidate', () => {
       expect.objectContaining({
         shouldRecover: true,
         severity: 'critical',
+        signalSource: 'none',
       }),
     );
   });
@@ -74,7 +81,9 @@ describe('toRecoveryCandidate', () => {
         currentStep: 'await-broadcast',
       } as any,
       1000,
-      'ready',
+      {
+        phase: 'ready',
+      },
       1000,
       3500,
     );
@@ -83,6 +92,58 @@ describe('toRecoveryCandidate', () => {
       expect.objectContaining({
         shouldRecover: true,
         severity: 'critical',
+      }),
+    );
+  });
+
+  it('uses recent snapshot activity to keep candidates healthy when heartbeats lag', () => {
+    const candidate = toRecoveryCandidate(
+      {
+        id: 'dep-5',
+        status: DeploymentStatus.Broadcasting,
+        currentStep: 'submitted-to-network',
+      } as any,
+      1000,
+      {
+        phase: 'broadcasting',
+        broadcastedAt: 2100,
+      },
+      1000,
+      2500,
+    );
+
+    expect(candidate).toEqual(
+      expect.objectContaining({
+        shouldRecover: false,
+        severity: 'healthy',
+        signalSource: 'snapshot',
+        reason: 'snapshot activity still fresh',
+      }),
+    );
+  });
+
+  it('reports snapshot-derived recovery when no heartbeat exists anymore', () => {
+    const candidate = toRecoveryCandidate(
+      {
+        id: 'dep-6',
+        status: DeploymentStatus.Ready,
+        currentStep: 'await-broadcast',
+      } as any,
+      null,
+      {
+        phase: 'claimed',
+        readyAt: 1000,
+      },
+      1000,
+      2600,
+    );
+
+    expect(candidate).toEqual(
+      expect.objectContaining({
+        shouldRecover: true,
+        severity: 'warning',
+        signalSource: 'snapshot',
+        reason: 'snapshot activity exceeded 1000ms',
       }),
     );
   });

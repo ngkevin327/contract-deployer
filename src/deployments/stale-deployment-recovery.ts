@@ -94,7 +94,7 @@ export class StaleDeploymentRecovery {
         toRecoveryCandidate(
           deployment,
           heartbeat,
-          snapshot.phase || null,
+          snapshot,
           recoveryWindow.threshold,
         ),
       );

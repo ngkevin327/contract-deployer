@@ -196,6 +196,8 @@ so retry and lease behavior can be inspected across restarts.
 - warning candidates are useful for manual review before automatic recovery is triggered.
 - critical candidates should normally pair with an operator action within the same review cycle, either forcing recovery or confirming that a worker is still progressing elsewhere.
 - healthy candidates may still be interesting during incident review because they explain why recovery intentionally skipped a request.
+- candidate severity should follow the freshest available signal, which may be a Redis phase timestamp even when the worker heartbeat is lagging.
+- dashboards should surface whether recovery confidence came from a heartbeat or a snapshot so engineers can tell whether the worker or coordinator path is driving the decision.
 
 ## Operator workflow
 
