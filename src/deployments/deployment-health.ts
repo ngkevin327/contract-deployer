@@ -1,7 +1,8 @@
+import { BroadcastLagSummary, summarizeBroadcastLag } from './broadcast-lag';
 import { BroadcastSnapshot } from './redis-deployment-coordinator';
 import { DeploymentRequestEntity } from './deployment-request.entity';
 
-export interface DeploymentHealth {
+export interface DeploymentHealth extends BroadcastLagSummary {
   deploymentId: string;
   status: string;
   currentStep: string | null;
@@ -20,7 +21,10 @@ export function buildDeploymentHealth(
   snapshot: BroadcastSnapshot,
   now = Date.now(),
 ): DeploymentHealth {
+  const lagSummary = summarizeBroadcastLag(heartbeat, snapshot, now);
+
   return {
+    ...lagSummary,
     deploymentId: deployment.id,
     status: deployment.status,
     currentStep: deployment.currentStep,

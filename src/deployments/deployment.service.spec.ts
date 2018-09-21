@@ -791,8 +791,43 @@ describe('DeploymentService', () => {
         snapshotPhase: 'broadcasting',
         hasReservedNonce: true,
         hasSignedTransaction: true,
+        activitySource: 'heartbeat',
+        lagBucket: 'fresh',
       }),
     );
+  });
+
+  it('reports delayed broadcast lag from snapshot activity when heartbeat is older', async () => {
+    const deployment = {
+      id: 'dep-14b',
+      releaseId: 'rel-14b',
+      contractName: 'RewardsVault',
+      environment: DeploymentEnvironment.Staging,
+      network: TargetNetwork.Rinkeby,
+      status: DeploymentStatus.Broadcasting,
+      currentStep: 'submitted-to-network',
+      signedTransactionHash: '0xbeef',
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    deploymentCoordinator.readBroadcastHeartbeat = jest.fn().mockResolvedValue(1537382100000);
+    deploymentCoordinator.snapshot = jest.fn().mockResolvedValue({
+      phase: 'broadcasting',
+      broadcastedAt: 1537382160000,
+      reservedNonce: 4,
+    });
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => 1537382230000);
+
+    await expect(service.getHealth('dep-14b')).resolves.toEqual(
+      expect.objectContaining({
+        activitySource: 'snapshot',
+        activityLagMs: 70000,
+        lagBucket: 'delayed',
+      }),
+    );
+
+    Date.now = realDateNow;
   });
 
   it('looks up the most recent nonce lease for a deployment', async () => {
