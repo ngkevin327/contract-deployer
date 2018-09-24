@@ -72,6 +72,7 @@ progress a request past the preflight stages in higher environments.
 - requests that still have a live approval window should be deferred by the worker rather than marked failed, otherwise the failure queue becomes a proxy for release coordination.
 - expired approvals should continue into the normal failure path so operators get a clear signal that the request needs manual attention or re-approval.
 - development requests should skip the approval deferral check entirely because they are intentionally self-serve.
+- worker drain inspection should report how many requests are actionable versus merely deferred so concurrency tuning does not confuse release approvals with worker saturation.
 
 ## Approval policy guide
 

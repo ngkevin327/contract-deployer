@@ -4,6 +4,7 @@ import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentEnvironment } from './dto/create-deployment-request.dto';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
+import { createWorkerDrainReport, WorkerDrainReport } from './worker-drain-report';
 
 @Injectable()
 export class DeploymentWorker {
@@ -35,6 +36,34 @@ export class DeploymentWorker {
     }
 
     return processed;
+  }
+
+  async inspectDrainQueue(): Promise<WorkerDrainReport> {
+    const concurrency = this.configService.get<number>('runtime.workerConcurrency') || 5;
+    const queue = await this.deploymentService.listRequests({
+      status: DeploymentStatus.Pending,
+      includeFailures: true,
+      limit: concurrency,
+    });
+    const processedIds: string[] = [];
+    const deferredIds: string[] = [];
+    const skippedIds: string[] = [];
+
+    for (const deployment of queue) {
+      if (deployment.status !== DeploymentStatus.Pending) {
+        skippedIds.push(deployment.id);
+        continue;
+      }
+
+      if (await this.shouldDeferForApproval(deployment.id)) {
+        deferredIds.push(deployment.id);
+        continue;
+      }
+
+      processedIds.push(deployment.id);
+    }
+
+    return createWorkerDrainReport(queue.length, processedIds, deferredIds, skippedIds);
   }
 
   async processDeployment(

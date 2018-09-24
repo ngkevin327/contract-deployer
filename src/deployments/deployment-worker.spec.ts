@@ -53,6 +53,71 @@ describe('DeploymentWorker', () => {
     expect(orchestrator.prepareForBroadcast).toHaveBeenCalledTimes(2);
   });
 
+  it('reports drain queue composition before processing starts', async () => {
+    const deploymentService = {
+      listRequests: jest.fn().mockResolvedValue([
+        {
+          id: 'dep-201',
+          status: DeploymentStatus.Pending,
+        },
+        {
+          id: 'dep-202',
+          status: DeploymentStatus.Pending,
+        },
+        {
+          id: 'dep-203',
+          status: DeploymentStatus.Ready,
+        },
+      ]),
+      getRequestById: jest.fn().mockImplementation((id: string) => {
+        if (id === 'dep-202') {
+          return Promise.resolve({
+            environment: DeploymentEnvironment.Staging,
+            approvedAt: null,
+            approvalExpiresAt: new Date('2018-09-24T10:00:00-05:00'),
+          });
+        }
+
+        return Promise.resolve({
+          environment: DeploymentEnvironment.Development,
+          approvedAt: null,
+          approvalExpiresAt: null,
+        });
+      }),
+    } as any;
+    const worker = new DeploymentWorker(
+      deploymentService,
+      {
+        prepareForBroadcast: jest.fn(),
+        failDeployment: jest.fn(),
+      } as any,
+      {
+        get: jest.fn().mockImplementation((key: string) => {
+          if (key === 'runtime.workerConcurrency') {
+            return 3;
+          }
+
+          return undefined;
+        }),
+      } as any,
+    );
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-09-24T09:40:00-05:00').getTime());
+
+    await expect(worker.inspectDrainQueue()).resolves.toEqual({
+      requested: 3,
+      accepted: 1,
+      deferred: 1,
+      skipped: 1,
+      processedIds: ['dep-201'],
+      deferredIds: ['dep-202'],
+      skippedIds: ['dep-203'],
+    });
+
+    Date.now = realDateNow;
+  });
+
   it('skips non-pending deployments', async () => {
     const worker = new DeploymentWorker(
       {
