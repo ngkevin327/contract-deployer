@@ -47,6 +47,65 @@ describe('RedisDeploymentCoordinator', () => {
     expect(expire).toHaveBeenCalledWith('deployment:dep-22:broadcast-status', 3600);
   });
 
+  it('seeds renewal metadata when a broadcast window is first claimed', async () => {
+    const coordinator = Object.create(RedisDeploymentCoordinator.prototype) as RedisDeploymentCoordinator;
+    const set = jest.fn().mockResolvedValue('OK');
+    const hset = jest.fn().mockResolvedValue(4);
+    const expire = jest.fn().mockResolvedValue(1);
+    (coordinator as any).redisClient = {
+      set,
+      hset,
+      expire,
+    };
+
+    await expect(
+      coordinator.claimBroadcastWindow({
+        id: 'dep-21',
+      } as any),
+    ).resolves.toBe(true);
+
+    expect(hset).toHaveBeenCalledWith(
+      'deployment:dep-21:broadcast-status',
+      'phase',
+      'claimed',
+      'lastHeartbeatAt',
+      expect.any(String),
+      'renewedAt',
+      expect.any(String),
+      'renewalCount',
+      '0',
+    );
+  });
+
+  it('tracks lock renewals in the status snapshot', async () => {
+    const coordinator = Object.create(RedisDeploymentCoordinator.prototype) as RedisDeploymentCoordinator;
+    const expire = jest.fn().mockResolvedValue(1);
+    const hincrby = jest.fn().mockResolvedValue(2);
+    const hset = jest.fn().mockResolvedValue(2);
+    (coordinator as any).redisClient = {
+      expire,
+      hincrby,
+      hset,
+    };
+
+    await coordinator.extendBroadcastWindow('dep-23');
+
+    expect(expire).toHaveBeenCalledWith('deployment:dep-23:broadcast-lock', 60);
+    expect(hincrby).toHaveBeenCalledWith(
+      'deployment:dep-23:broadcast-status',
+      'renewalCount',
+      1,
+    );
+    expect(hset).toHaveBeenCalledWith(
+      'deployment:dep-23:broadcast-status',
+      'renewedAt',
+      expect.any(String),
+      'lastHeartbeatAt',
+      expect.any(String),
+    );
+    expect(expire).toHaveBeenCalledWith('deployment:dep-23:broadcast-status', 3600);
+  });
+
   it('parses numeric snapshot fields into numbers', async () => {
     const coordinator = Object.create(RedisDeploymentCoordinator.prototype) as RedisDeploymentCoordinator;
     (coordinator as any).redisClient = {
@@ -55,6 +114,8 @@ describe('RedisDeploymentCoordinator', () => {
         blockNumber: '8123',
         confirmedAt: '1534950000000',
         lastHeartbeatAt: '1534950001000',
+        renewedAt: '1534950002000',
+        renewalCount: '3',
       }),
     };
 
@@ -63,6 +124,8 @@ describe('RedisDeploymentCoordinator', () => {
       blockNumber: 8123,
       confirmedAt: 1534950000000,
       lastHeartbeatAt: 1534950001000,
+      renewedAt: 1534950002000,
+      renewalCount: 3,
     });
   });
 

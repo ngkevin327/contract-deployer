@@ -11,6 +11,9 @@ export interface DeploymentHealth extends BroadcastLagSummary {
   lastHeartbeatAt: number | null;
   snapshotPhase: string | null;
   heartbeatLagMs: number | null;
+  renewalCount: number;
+  renewedAt: number | null;
+  hasActiveRenewal: boolean;
   hasReservedNonce: boolean;
   hasSignedTransaction: boolean;
 }
@@ -33,6 +36,10 @@ export function buildDeploymentHealth(
     lastHeartbeatAt: heartbeat,
     snapshotPhase: snapshot.phase || null,
     heartbeatLagMs: typeof heartbeat === 'number' ? now - heartbeat : null,
+    renewalCount: typeof snapshot.renewalCount === 'number' ? snapshot.renewalCount : 0,
+    renewedAt: typeof snapshot.renewedAt === 'number' ? snapshot.renewedAt : null,
+    hasActiveRenewal:
+      typeof snapshot.renewedAt === 'number' ? (now - snapshot.renewedAt) <= 90000 : false,
     hasReservedNonce: typeof snapshot.reservedNonce === 'number',
     hasSignedTransaction: Boolean(deployment.signedTransactionHash),
   };

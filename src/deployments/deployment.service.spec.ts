@@ -783,6 +783,8 @@ describe('DeploymentService', () => {
     deploymentCoordinator.snapshot = jest.fn().mockResolvedValue({
       phase: 'broadcasting',
       reservedNonce: 12,
+      renewalCount: 2,
+      renewedAt: 1536330000500,
     });
 
     await expect(service.getHealth('dep-14')).resolves.toEqual(
@@ -793,6 +795,9 @@ describe('DeploymentService', () => {
         hasSignedTransaction: true,
         activitySource: 'heartbeat',
         lagBucket: 'fresh',
+        renewalCount: 2,
+        renewedAt: 1536330000500,
+        hasActiveRenewal: true,
       }),
     );
   });
@@ -824,6 +829,39 @@ describe('DeploymentService', () => {
         activitySource: 'snapshot',
         activityLagMs: 70000,
         lagBucket: 'delayed',
+      }),
+    );
+
+    Date.now = realDateNow;
+  });
+
+  it('marks renewal visibility false when the last renewal is already stale', async () => {
+    const deployment = {
+      id: 'dep-14c',
+      releaseId: 'rel-14c',
+      contractName: 'RewardsVault',
+      environment: DeploymentEnvironment.Staging,
+      network: TargetNetwork.Rinkeby,
+      status: DeploymentStatus.Ready,
+      currentStep: 'await-broadcast',
+      signedTransactionHash: '0xbeef',
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    deploymentCoordinator.readBroadcastHeartbeat = jest.fn().mockResolvedValue(1537382100000);
+    deploymentCoordinator.snapshot = jest.fn().mockResolvedValue({
+      phase: 'ready',
+      readyAt: 1537382100000,
+      renewalCount: 1,
+      renewedAt: 1537382000000,
+    });
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => 1537382230000);
+
+    await expect(service.getHealth('dep-14c')).resolves.toEqual(
+      expect.objectContaining({
+        renewalCount: 1,
+        hasActiveRenewal: false,
       }),
     );
 

@@ -10,6 +10,8 @@ export interface BroadcastSnapshot {
   broadcastedAt?: number;
   confirmedAt?: number;
   lastHeartbeatAt?: number;
+  renewedAt?: number;
+  renewalCount?: number;
   nonceLeaseId?: string;
   reservedNonce?: number;
 }
@@ -37,6 +39,8 @@ export class RedisDeploymentCoordinator {
       await this.persistStatus(deployment.id, {
         phase: 'claimed',
         lastHeartbeatAt: now,
+        renewedAt: now,
+        renewalCount: 0,
       }, 3600);
     }
 
@@ -44,7 +48,13 @@ export class RedisDeploymentCoordinator {
   }
 
   async extendBroadcastWindow(deploymentId: string): Promise<void> {
+    const now = Date.now();
     await this.redisClient.expire(this.buildLockKey(deploymentId), 60);
+    await this.redisClient.hincrby(this.buildStatusKey(deploymentId), 'renewalCount', 1);
+    await this.persistStatus(deploymentId, {
+      renewedAt: now,
+      lastHeartbeatAt: now,
+    }, 3600);
   }
 
   async readBroadcastHeartbeat(deploymentId: string): Promise<number | null> {
@@ -154,7 +164,16 @@ export class RedisDeploymentCoordinator {
   }
 
   private parseSnapshotValue(key: string, value: string): string | number {
-    if (['readyAt', 'broadcastedAt', 'confirmedAt', 'blockNumber', 'reservedNonce', 'lastHeartbeatAt'].includes(key)) {
+    if ([
+      'readyAt',
+      'broadcastedAt',
+      'confirmedAt',
+      'blockNumber',
+      'reservedNonce',
+      'lastHeartbeatAt',
+      'renewedAt',
+      'renewalCount',
+    ].includes(key)) {
       return Number(value);
     }
 

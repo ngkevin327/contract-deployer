@@ -168,6 +168,8 @@ so retry and lease behavior can be inspected across restarts.
 - lock keys and status keys should always be released together so retries do not inherit stale heartbeat or phase data from the previous worker.
 - heartbeat updates should touch both the expiring lock and the status snapshot because operators inspect the snapshot even after the lock rolls over.
 - health responses should expose both the raw heartbeat lag and a higher-level lag bucket so dashboards can distinguish slightly delayed workers from clearly stalled broadcasts.
+- lock renewals should also update the status snapshot so operators can see whether a worker is actively extending a claim versus merely leaving behind an old ready state.
+- the first successful claim should seed renewal metadata so later health reads do not have to guess whether a zero renewal count means "never renewed" or "not tracked".
 
 ## Nonce lease notes
 
