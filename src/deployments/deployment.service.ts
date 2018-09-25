@@ -12,6 +12,7 @@ import {
   DeploymentApprovalSnapshot,
   toDeploymentApprovalSnapshot,
 } from './deployment-approval-snapshot';
+import { classifyDeploymentFailure } from './deployment-failure-classifier';
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
@@ -304,6 +305,7 @@ export class DeploymentService {
 
   async markFailed(id: string, failureReason: string): Promise<DeploymentRequestEntity> {
     const deployment = await this.getRequestById(id);
+    const classification = classifyDeploymentFailure(failureReason);
     const failed = this.stateMachine.transition(
       deployment,
       DeploymentStatus.Failed,
@@ -311,6 +313,12 @@ export class DeploymentService {
       failureReason,
     );
     failed.rollbackPlan = this.rollbackPlanBuilder.build(deployment);
+    failed.metadata = {
+      ...(failed.metadata || {}),
+      failureCategory: classification.category,
+      retryableFailure: classification.retryable,
+      failureOperatorAction: classification.operatorAction,
+    };
 
     await this.nonceAllocator.releaseByDeploymentId(deployment.id);
     await this.deploymentCoordinator.releaseBroadcastWindow(deployment.id);
@@ -323,6 +331,14 @@ export class DeploymentService {
     const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
 
     if (!this.stateMachine.canRetry(deployment, maxAttempts)) {
+      return deployment;
+    }
+
+    if (
+      deployment.metadata &&
+      typeof deployment.metadata.retryableFailure === 'boolean' &&
+      deployment.metadata.retryableFailure === false
+    ) {
       return deployment;
     }
 

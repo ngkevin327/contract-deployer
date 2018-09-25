@@ -246,6 +246,11 @@ describe('DeploymentService', () => {
       status: DeploymentStatus.Failed,
       failureReason: 'gas estimate rejected',
       attemptCount: 1,
+      metadata: expect.objectContaining({
+        failureCategory: 'unknown',
+        retryableFailure: false,
+        failureOperatorAction: 'retry',
+      }),
       rollbackPlan: expect.arrayContaining([
         expect.objectContaining({
           name: 'release-nonce-lease',
@@ -296,6 +301,28 @@ describe('DeploymentService', () => {
         gasPrice: '20',
       },
     );
+  });
+
+  it('does not retry failures that are explicitly marked non-retryable', async () => {
+    const deployment = {
+      id: 'dep-4b',
+      status: DeploymentStatus.Failed,
+      environment: DeploymentEnvironment.Production,
+      network: TargetNetwork.Mainnet,
+      constructorArgs: {},
+      gasLimit: '220000',
+      gasPrice: '20',
+      metadata: {
+        retryableFailure: false,
+      },
+      attemptCount: 1,
+      currentStep: 'failed',
+      failureReason: 'approval window expired',
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+
+    await expect(service.retryFailedDeployment('dep-4b')).resolves.toBe(deployment);
+    expect(gasPolicy.tuneForRetry).not.toHaveBeenCalled();
   });
 
   it('stores approver details for environments that require approval', async () => {
