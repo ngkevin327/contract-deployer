@@ -3,6 +3,7 @@ import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto'
 import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
 import { DeploymentAuditService } from './deployment-audit.service';
 import { DeploymentOrchestrator } from './deployment-orchestrator';
+import { normalizeListDeploymentsQuery } from './deployment-query-normalizer';
 import { DeploymentService } from './deployment.service';
 import { StaleDeploymentRecovery } from './stale-deployment-recovery';
 
@@ -47,34 +48,12 @@ export class DeploymentController {
 
   @Get()
   list(@Query() query: ListDeploymentsQuery) {
-    const includeFailures =
-      query.includeFailures === true ||
-      String(query.includeFailures).toLowerCase() === 'true';
-
-    return this.deploymentService.listRequests({
-      ...query,
-      includeFailures,
-      limit:
-        typeof query.limit === 'string'
-          ? Number(query.limit)
-          : query.limit,
-    });
+    return this.deploymentService.listRequests(normalizeListDeploymentsQuery(query));
   }
 
   @Get('summaries')
   listSummaries(@Query() query: ListDeploymentsQuery) {
-    const includeFailures =
-      query.includeFailures === true ||
-      String(query.includeFailures).toLowerCase() === 'true';
-
-    return this.deploymentService.listSummaries({
-      ...query,
-      includeFailures,
-      limit:
-        typeof query.limit === 'string'
-          ? Number(query.limit)
-          : query.limit,
-    });
+    return this.deploymentService.listSummaries(normalizeListDeploymentsQuery(query));
   }
 
   @Get('nonce-leases')

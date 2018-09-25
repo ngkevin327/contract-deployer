@@ -173,6 +173,35 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('defaults includeFailures to false when the list flag is omitted', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn().mockResolvedValue([]),
+      listSummaries: jest.fn(),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await controller.list({
+      environment: 'staging' as any,
+    });
+
+    expect(deploymentService.listRequests).toHaveBeenCalledWith({
+      environment: 'staging',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

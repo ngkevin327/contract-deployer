@@ -153,6 +153,7 @@ so retry and lease behavior can be inspected across restarts.
 - capture enough context for incident review without leaking key material
 - make operator workflows visible in logs and docs
 - evolve feature slices in small reviewable steps
+- normalize controller query parsing in one place when list-style endpoints share the same request shape
 
 ## Audit trail notes
 
