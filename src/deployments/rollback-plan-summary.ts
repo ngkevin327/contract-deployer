@@ -7,6 +7,7 @@ export interface RollbackPlanSummary {
   hasChainFinalityWait: boolean;
   hasApprovalNotification: boolean;
   hasArtifactArchive: boolean;
+  hasSignerCleanup: boolean;
   includesRetryContext: boolean;
   stepNames: string[];
 }
@@ -21,6 +22,7 @@ export function summarizeRollbackPlan(steps: RollbackStep[]): RollbackPlanSummar
     hasChainFinalityWait: stepNames.includes('wait-for-chain-finality'),
     hasApprovalNotification: stepNames.includes('notify-approval-chain'),
     hasArtifactArchive: stepNames.includes('archive-broadcast-artifacts'),
+    hasSignerCleanup: stepNames.includes('reconcile-signer-session'),
     includesRetryContext: stepNames.includes('capture-retry-context'),
     stepNames,
   };

@@ -73,6 +73,20 @@ export class RollbackPlanBuilder {
       });
     }
 
+    if (deployment.signerKeyId || deployment.metadata?.signerAlgorithm) {
+      steps.push({
+        name: 'reconcile-signer-session',
+        required: false,
+        details: {
+          signerKeyId: deployment.signerKeyId,
+          signerAlgorithm: deployment.metadata?.signerAlgorithm,
+          signedTransactionHash: deployment.signedTransactionHash,
+          releaseId: deployment.releaseId,
+          environment: deployment.environment,
+        },
+      });
+    }
+
     if (deployment.attemptCount > 0) {
       steps.push({
         name: 'capture-retry-context',

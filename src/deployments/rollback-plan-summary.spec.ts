@@ -15,6 +15,7 @@ describe('summarizeRollbackPlan', () => {
       hasChainFinalityWait: true,
       hasApprovalNotification: true,
       hasArtifactArchive: false,
+      hasSignerCleanup: false,
       includesRetryContext: false,
       stepNames: [
         'wait-for-chain-finality',
@@ -38,12 +39,50 @@ describe('summarizeRollbackPlan', () => {
       hasChainFinalityWait: false,
       hasApprovalNotification: false,
       hasArtifactArchive: true,
+      hasSignerCleanup: false,
       includesRetryContext: true,
       stepNames: [
         'archive-broadcast-artifacts',
         'capture-retry-context',
         'emit-rollback-audit',
       ],
+    });
+  });
+
+  it('detects signer cleanup when rollback needs signer reconciliation', () => {
+    expect(
+      summarizeRollbackPlan([
+        { name: 'reconcile-signer-session', required: false, details: {} },
+      ]),
+    ).toEqual({
+      totalSteps: 1,
+      requiredSteps: 0,
+      optionalSteps: 1,
+      hasChainFinalityWait: false,
+      hasApprovalNotification: false,
+      hasArtifactArchive: false,
+      hasSignerCleanup: true,
+      includesRetryContext: false,
+      stepNames: ['reconcile-signer-session'],
+    });
+  });
+
+  it('keeps signer cleanup distinct from approval notification', () => {
+    expect(
+      summarizeRollbackPlan([
+        { name: 'notify-approval-chain', required: false, details: {} },
+        { name: 'reconcile-signer-session', required: false, details: {} },
+      ]),
+    ).toEqual({
+      totalSteps: 2,
+      requiredSteps: 0,
+      optionalSteps: 2,
+      hasChainFinalityWait: false,
+      hasApprovalNotification: true,
+      hasArtifactArchive: false,
+      hasSignerCleanup: true,
+      includesRetryContext: false,
+      stepNames: ['notify-approval-chain', 'reconcile-signer-session'],
     });
   });
 });
