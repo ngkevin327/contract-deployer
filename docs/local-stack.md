@@ -110,3 +110,4 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - failures after approval should keep enough context to notify the approval chain about what was rolled back
 - failures after broadcast should clear Redis snapshot state so the next retry does not inherit stale phase markers
 - repeated failures should capture gas and retry context in the rollback plan so operators can tell whether the system is escalating correctly
+- rollback summaries in failure metadata should show whether the incident requires chain follow-up or only internal cleanup steps

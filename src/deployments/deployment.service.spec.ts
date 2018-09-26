@@ -250,6 +250,8 @@ describe('DeploymentService', () => {
         failureCategory: 'unknown',
         retryableFailure: false,
         failureOperatorAction: 'retry',
+        rollbackRequiredSteps: expect.any(Number),
+        rollbackOptionalSteps: expect.any(Number),
       }),
       rollbackPlan: expect.arrayContaining([
         expect.objectContaining({
@@ -323,6 +325,38 @@ describe('DeploymentService', () => {
 
     await expect(service.retryFailedDeployment('dep-4b')).resolves.toBe(deployment);
     expect(gasPolicy.tuneForRetry).not.toHaveBeenCalled();
+  });
+
+  it('records rollback summary metadata for broadcast failures', async () => {
+    const deployment = {
+      id: 'dep-rollback-summary',
+      releaseId: 'rel-rollback-summary',
+      requestedBy: 'platform-release',
+      environment: DeploymentEnvironment.Staging,
+      network: TargetNetwork.Rinkeby,
+      status: DeploymentStatus.Broadcasting,
+      attemptCount: 1,
+      currentStep: 'submitted-to-network',
+      failureReason: null,
+      signedTransactionHash: '0xbeef',
+      metadata: {
+        approvalStatus: 'approved',
+        txHash: '0xbeef',
+      },
+      approvedBy: 'release-manager',
+    } as DeploymentRequestEntity;
+    repository.findOne.mockResolvedValue(deployment);
+    repository.save.mockImplementation(async (value) => value);
+
+    await expect(service.markFailed('dep-rollback-summary', 'rpc timeout')).resolves.toMatchObject({
+      metadata: expect.objectContaining({
+        failureCategory: 'rpc',
+        retryableFailure: true,
+        rollbackRequiredSteps: 4,
+        rollbackOptionalSteps: 2,
+        rollbackHasChainFinalityWait: true,
+      }),
+    });
   });
 
   it('stores approver details for environments that require approval', async () => {

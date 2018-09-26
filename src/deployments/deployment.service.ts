@@ -23,6 +23,7 @@ import { NonceAllocator } from './nonce-allocator';
 import { NonceLeaseSummary } from './nonce-lease-summary';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 import { RollbackPlanBuilder } from './rollback-plan';
+import { summarizeRollbackPlan } from './rollback-plan-summary';
 
 interface EnvironmentPolicy {
   allowMainnet: boolean;
@@ -313,11 +314,15 @@ export class DeploymentService {
       failureReason,
     );
     failed.rollbackPlan = this.rollbackPlanBuilder.build(deployment);
+    const rollbackSummary = summarizeRollbackPlan(failed.rollbackPlan as any);
     failed.metadata = {
       ...(failed.metadata || {}),
       failureCategory: classification.category,
       retryableFailure: classification.retryable,
       failureOperatorAction: classification.operatorAction,
+      rollbackRequiredSteps: rollbackSummary.requiredSteps,
+      rollbackOptionalSteps: rollbackSummary.optionalSteps,
+      rollbackHasChainFinalityWait: rollbackSummary.hasChainFinalityWait,
     };
 
     await this.nonceAllocator.releaseByDeploymentId(deployment.id);
