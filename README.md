@@ -178,6 +178,7 @@ so retry and lease behavior can be inspected across restarts.
 - the API now exposes recent nonce leases and per-deployment lease lookup so operators can confirm whether a retry is waiting on nonce state or on chain confirmation.
 - lease summaries should present age and time-to-expiry in seconds because that is how operators reason about short-lived broadcast windows.
 - historical released leases remain useful for debugging skipped nonces and should not be hidden from summary views.
+- wallet-level reservation windows help operators tell whether a stalled request is blocked by active nonce capacity or by some unrelated worker issue.
 
 ## Gas override notes
 

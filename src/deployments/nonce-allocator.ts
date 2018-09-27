@@ -4,6 +4,7 @@ import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { TargetNetwork } from './dto/create-deployment-request.dto';
 import { NonceLeaseEntity } from './nonce-lease.entity';
 import { NonceLeaseSummary, toNonceLeaseSummary } from './nonce-lease-summary';
+import { buildNonceReservationWindow, NonceReservationWindow } from './nonce-reservation-window';
 
 @Injectable()
 export class NonceAllocator {
@@ -82,6 +83,16 @@ export class NonceAllocator {
     });
 
     return lease ? toNonceLeaseSummary(lease) : null;
+  }
+
+  async describeReservationWindow(
+    walletAddress: string,
+    network: TargetNetwork,
+    limit = 10,
+  ): Promise<NonceReservationWindow> {
+    const leases = await this.listRecentLeases(walletAddress, network, limit);
+
+    return buildNonceReservationWindow(walletAddress, network, leases);
   }
 
   async findLatestActiveLease(

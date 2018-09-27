@@ -127,4 +127,41 @@ describe('NonceAllocator', () => {
       }),
     );
   });
+
+  it('describes the active reservation window for a wallet', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'lease-3',
+        deploymentId: 'dep-3',
+        network: TargetNetwork.Rinkeby,
+        walletAddress: '0xabc',
+        nonce: 10,
+        expiresAt: new Date('2018-09-27T09:20:00-05:00'),
+        createdAt: new Date('2018-09-27T09:18:00-05:00'),
+        released: false,
+      },
+      {
+        id: 'lease-4',
+        deploymentId: 'dep-4',
+        network: TargetNetwork.Rinkeby,
+        walletAddress: '0xabc',
+        nonce: 11,
+        expiresAt: new Date('2018-09-27T09:23:00-05:00'),
+        createdAt: new Date('2018-09-27T09:19:00-05:00'),
+        released: false,
+      },
+    ] as NonceLeaseEntity[]);
+
+    await expect(
+      allocator.describeReservationWindow('0xabc', TargetNetwork.Rinkeby, 10),
+    ).resolves.toEqual({
+      walletAddress: '0xabc',
+      network: TargetNetwork.Rinkeby,
+      activeLeaseCount: 2,
+      nextExpectedNonce: 12,
+      oldestActiveNonce: 10,
+      newestActiveNonce: 11,
+      soonestExpiryAt: new Date('2018-09-27T14:20:00.000Z'),
+    });
+  });
 });
