@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { TargetNetwork } from './dto/create-deployment-request.dto';
+import { findNonceGap } from './nonce-gap';
 import { NonceLeaseEntity } from './nonce-lease.entity';
 import { NonceLeaseSummary, toNonceLeaseSummary } from './nonce-lease-summary';
 import { buildNonceReservationWindow, NonceReservationWindow } from './nonce-reservation-window';
@@ -21,8 +22,9 @@ export class NonceAllocator {
   ): Promise<NonceLeaseEntity> {
     await this.releaseExpiredLeases(walletAddress, network);
 
-    const activeLease = await this.findLatestActiveLease(walletAddress, network);
-    const nextNonce = activeLease ? activeLease.nonce + 1 : await this.findStartingNonce(walletAddress, network);
+    const activeLeases = await this.listActiveLeases(walletAddress, network);
+    const nextNonce = this.pickNextNonce(activeLeases)
+      || await this.findStartingNonce(walletAddress, network);
     const expiresAt = new Date(Date.now() + (leaseSeconds * 1000));
     const lease = this.nonceLeaseRepository.create({
       deploymentId,
@@ -112,6 +114,23 @@ export class NonceAllocator {
     });
   }
 
+  async listActiveLeases(
+    walletAddress: string,
+    network: TargetNetwork,
+  ): Promise<NonceLeaseEntity[]> {
+    return this.nonceLeaseRepository.find({
+      where: {
+        walletAddress,
+        network,
+        released: false,
+        expiresAt: MoreThan(new Date()),
+      },
+      order: {
+        nonce: 'ASC',
+      },
+    });
+  }
+
   private async findStartingNonce(
     walletAddress: string,
     network: TargetNetwork,
@@ -127,5 +146,19 @@ export class NonceAllocator {
     });
 
     return latestLease ? latestLease.nonce + 1 : 0;
+  }
+
+  private pickNextNonce(activeLeases: NonceLeaseEntity[]): number | null {
+    if (!activeLeases.length) {
+      return null;
+    }
+
+    const gap = findNonceGap(activeLeases.map((lease) => lease.nonce));
+
+    if (gap !== null) {
+      return gap;
+    }
+
+    return activeLeases[activeLeases.length - 1].nonce + 1;
   }
 }

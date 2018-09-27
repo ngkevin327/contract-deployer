@@ -179,6 +179,8 @@ so retry and lease behavior can be inspected across restarts.
 - lease summaries should present age and time-to-expiry in seconds because that is how operators reason about short-lived broadcast windows.
 - historical released leases remain useful for debugging skipped nonces and should not be hidden from summary views.
 - wallet-level reservation windows help operators tell whether a stalled request is blocked by active nonce capacity or by some unrelated worker issue.
+- when active leases have a gap, the allocator should fill that gap before widening the reserved nonce range any further.
+- duplicate reads from transient lease queries should not trick the allocator into inventing a false gap.
 
 ## Gas override notes
 

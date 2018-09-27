@@ -20,8 +20,9 @@ describe('NonceAllocator', () => {
 
   it('allocates the next nonce after the active lease', async () => {
     repository.update.mockResolvedValue({ affected: 0 } as any);
-    repository.findOne
-      .mockResolvedValueOnce({ nonce: 6 } as NonceLeaseEntity);
+    repository.find.mockResolvedValueOnce([
+      { nonce: 6 } as NonceLeaseEntity,
+    ]);
     repository.create.mockImplementation((value) => value as NonceLeaseEntity);
     repository.save.mockImplementation(async (value) => value as NonceLeaseEntity);
 
@@ -35,8 +36,10 @@ describe('NonceAllocator', () => {
 
   it('releases expired leases before allocating a new nonce', async () => {
     repository.update.mockResolvedValue({ affected: 1 } as any);
-    repository.findOne
+    repository.find
       .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined as any);
+    repository.findOne
       .mockResolvedValueOnce({ nonce: 4 } as NonceLeaseEntity);
     repository.create.mockImplementation((value) => value as NonceLeaseEntity);
     repository.save.mockImplementation(async (value) => value as NonceLeaseEntity);
@@ -58,9 +61,8 @@ describe('NonceAllocator', () => {
 
   it('starts at zero when the wallet has never held a lease', async () => {
     repository.update.mockResolvedValue({ affected: 0 } as any);
-    repository.findOne
-      .mockResolvedValueOnce(undefined)
-      .mockResolvedValueOnce(undefined);
+    repository.find.mockResolvedValueOnce([]);
+    repository.findOne.mockResolvedValueOnce(undefined);
     repository.create.mockImplementation((value) => value as NonceLeaseEntity);
     repository.save.mockImplementation(async (value) => value as NonceLeaseEntity);
 
@@ -162,6 +164,38 @@ describe('NonceAllocator', () => {
       oldestActiveNonce: 10,
       newestActiveNonce: 11,
       soonestExpiryAt: new Date('2018-09-27T14:20:00.000Z'),
+    });
+  });
+
+  it('fills the first active nonce gap before extending the range', async () => {
+    repository.update.mockResolvedValue({ affected: 0 } as any);
+    repository.find.mockResolvedValueOnce([
+      { nonce: 10 } as NonceLeaseEntity,
+      { nonce: 12 } as NonceLeaseEntity,
+    ]);
+    repository.create.mockImplementation((value) => value as NonceLeaseEntity);
+    repository.save.mockImplementation(async (value) => value as NonceLeaseEntity);
+
+    await expect(
+      allocator.reserve('dep-gap', '0xabc', TargetNetwork.Rinkeby, 45),
+    ).resolves.toMatchObject({
+      nonce: 11,
+    });
+  });
+
+  it('skips to the latest nonce plus one when active leases are contiguous', async () => {
+    repository.update.mockResolvedValue({ affected: 0 } as any);
+    repository.find.mockResolvedValueOnce([
+      { nonce: 14 } as NonceLeaseEntity,
+      { nonce: 15 } as NonceLeaseEntity,
+    ]);
+    repository.create.mockImplementation((value) => value as NonceLeaseEntity);
+    repository.save.mockImplementation(async (value) => value as NonceLeaseEntity);
+
+    await expect(
+      allocator.reserve('dep-range', '0xabc', TargetNetwork.Rinkeby, 45),
+    ).resolves.toMatchObject({
+      nonce: 16,
     });
   });
 });
