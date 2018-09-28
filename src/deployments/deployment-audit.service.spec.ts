@@ -247,10 +247,12 @@ describe('DeploymentAuditService', () => {
       expect.objectContaining({
         id: 'audit-1',
         summary: 'ready / await-broadcast',
+        severity: 'normal',
       }),
       expect.objectContaining({
         id: 'audit-2',
         summary: 'broadcasted / submitted-to-network',
+        severity: 'normal',
       }),
     ]);
     expect(repository.find).toHaveBeenCalledWith({
@@ -258,5 +260,49 @@ describe('DeploymentAuditService', () => {
       order: { createdAt: 'ASC' },
       take: 40,
     });
+  });
+
+  it('marks failure timeline entries as high severity', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'audit-3',
+        eventType: 'deployment.failed',
+        createdAt: new Date('2018-09-28T10:00:00-05:00'),
+        payload: {
+          currentStep: 'failed',
+          failureCategory: 'rpc',
+          requestedBy: 'release-operator',
+        },
+      },
+    ] as any);
+
+    await expect(service.listTimeline('dep-91', 20)).resolves.toEqual([
+      expect.objectContaining({
+        id: 'audit-3',
+        severity: 'high',
+        actor: 'release-operator',
+      }),
+    ]);
+  });
+
+  it('carries approver identity into approval timeline entries', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'audit-4',
+        eventType: 'deployment.approved',
+        createdAt: new Date('2018-09-28T10:10:00-05:00'),
+        payload: {
+          approvedBy: 'release-manager',
+        },
+      },
+    ] as any);
+
+    await expect(service.listTimeline('dep-92', 20)).resolves.toEqual([
+      expect.objectContaining({
+        id: 'audit-4',
+        severity: 'normal',
+        actor: 'release-manager',
+      }),
+    ]);
   });
 });

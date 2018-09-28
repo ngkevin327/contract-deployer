@@ -223,6 +223,8 @@ so retry and lease behavior can be inspected across restarts.
 - `deployment.confirming` means chain submission happened and the service is waiting on block confirmations.
 - `deployment.succeeded` should follow a confirming event with a confirmed block number in payload or metadata.
 - repeated `deployment.failed` events often mean recovery and retry logic are competing with a slow or unstable network path.
+- timeline events should surface severity and actor hints so operators can triage failed runs without opening every raw audit payload.
+- approval-related timeline entries should carry the approver identity when it is available.
 
 ## Recovery playbook
 
