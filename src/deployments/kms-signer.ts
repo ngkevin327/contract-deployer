@@ -9,6 +9,8 @@ export interface SignedDeploymentTransaction {
   signedPayload: string;
   algorithm: 'ECDSA_SHA_256';
   digestInput: string;
+  digestFingerprint: string;
+  signingIntent: string;
 }
 
 @Injectable()
@@ -29,6 +31,8 @@ export class KmsSigner {
       signedPayload: `kms:${signerKeyId}:${deployment.network}:${digest}`,
       algorithm: 'ECDSA_SHA_256',
       digestInput,
+      digestFingerprint: digest.slice(0, 12),
+      signingIntent: `${deployment.environment}:${deployment.network}:${deployment.contractName}`,
     };
   }
 

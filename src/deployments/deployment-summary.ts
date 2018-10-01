@@ -14,6 +14,7 @@ export interface DeploymentSummary {
   approvalStatus: string;
   gasBudgetSource: string | null;
   requestedGasPrice: string | null;
+  digestFingerprint: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,6 +34,10 @@ export function toDeploymentSummary(
     deployment.metadata && typeof deployment.metadata.requestedGasPrice === 'string'
       ? deployment.metadata.requestedGasPrice
       : null;
+  const digestFingerprint =
+    deployment.metadata && typeof deployment.metadata.digestFingerprint === 'string'
+      ? deployment.metadata.digestFingerprint
+      : null;
 
   return {
     id: deployment.id,
@@ -48,6 +53,7 @@ export function toDeploymentSummary(
     approvalStatus,
     gasBudgetSource,
     requestedGasPrice,
+    digestFingerprint,
     createdAt: deployment.createdAt,
     updatedAt: deployment.updatedAt,
   };

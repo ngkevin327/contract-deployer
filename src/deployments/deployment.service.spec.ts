@@ -97,6 +97,8 @@ describe('DeploymentService', () => {
         signerKeyId: 'alias/deployments-production-mainnet',
         algorithm: 'ECDSA_SHA_256',
         digestInput: '{"deploymentId":"dep-2b"}',
+        digestFingerprint: 'abcdef123456',
+        signingIntent: 'production:mainnet:TreasuryVault',
       }),
     };
     nonceAllocator = {
@@ -211,6 +213,8 @@ describe('DeploymentService', () => {
       metadata: expect.objectContaining({
         nonceLeaseExpiresAt: '2018-08-29T15:20:00.000Z',
         signerAlgorithm: 'ECDSA_SHA_256',
+        digestFingerprint: 'abcdef123456',
+        signingIntent: 'production:mainnet:TreasuryVault',
       }),
     });
     expect(nonceAllocator.reserve).toHaveBeenCalledWith(
@@ -627,12 +631,13 @@ describe('DeploymentService', () => {
         requestedBy: 'release-operator',
         approvedBy: 'release-manager',
         metadata: {
-          approvalStatus: 'approved',
-          gasBudgetSource: 'manual-override',
-          requestedGasPrice: '18',
-        },
-        createdAt: new Date('2018-09-07T09:00:00-05:00'),
-        updatedAt: new Date('2018-09-07T09:05:00-05:00'),
+        approvalStatus: 'approved',
+        gasBudgetSource: 'manual-override',
+        requestedGasPrice: '18',
+        digestFingerprint: 'abc123def456',
+      },
+      createdAt: new Date('2018-09-07T09:00:00-05:00'),
+      updatedAt: new Date('2018-09-07T09:05:00-05:00'),
       },
     ] as DeploymentRequestEntity[]);
 
@@ -647,6 +652,7 @@ describe('DeploymentService', () => {
         approvalStatus: 'approved',
         gasBudgetSource: 'manual-override',
         requestedGasPrice: '18',
+        digestFingerprint: 'abc123def456',
       }),
     ]);
   });

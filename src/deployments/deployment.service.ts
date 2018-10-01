@@ -261,6 +261,8 @@ export class DeploymentService {
     ready.metadata = {
       ...(ready.metadata || {}),
       signerAlgorithm: signedTransaction.algorithm,
+      digestFingerprint: signedTransaction.digestFingerprint,
+      signingIntent: signedTransaction.signingIntent,
     };
 
     return this.deploymentRepository.save(ready);
