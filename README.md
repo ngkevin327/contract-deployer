@@ -225,6 +225,7 @@ so retry and lease behavior can be inspected across restarts.
 - repeated `deployment.failed` events often mean recovery and retry logic are competing with a slow or unstable network path.
 - timeline events should surface severity and actor hints so operators can triage failed runs without opening every raw audit payload.
 - approval-related timeline entries should carry the approver identity when it is available.
+- succeeded events should also carry a small completion checkpoint so downstream readers can correlate the final phase, time, and signer without rehydrating the whole deployment row.
 
 ## Recovery playbook
 

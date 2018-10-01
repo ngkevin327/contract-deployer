@@ -121,5 +121,16 @@ describe('DeploymentOrchestrator', () => {
       'confirmed-on-chain',
     );
     expect(auditService.record).toHaveBeenCalledTimes(2);
+    expect(auditService.record).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: 'dep-55',
+      }),
+      'deployment.succeeded',
+      expect.objectContaining({
+        blockNumber: 1234,
+        finalPhase: 'unknown',
+        releaseId: null,
+      }),
+    );
   });
 });

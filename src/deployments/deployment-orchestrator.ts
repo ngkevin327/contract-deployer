@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DeploymentAuditService } from './deployment-audit.service';
+import { toDeploymentCompletion } from './deployment-completion';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
@@ -68,9 +69,14 @@ export class DeploymentOrchestrator {
       DeploymentStatus.Succeeded,
       'confirmed-on-chain',
     );
+    const completion = toDeploymentCompletion(succeeded);
     await this.deploymentAuditService.record(succeeded, 'deployment.succeeded', {
       blockNumber,
       currentStep: succeeded.currentStep,
+      completedAt: completion.completedAt,
+      finalPhase: completion.finalPhase,
+      signerKeyId: completion.signerKeyId,
+      releaseId: completion.releaseId,
     });
     return succeeded;
   }
