@@ -15,6 +15,8 @@ export interface DeploymentSummary {
   gasBudgetSource: string | null;
   requestedGasPrice: string | null;
   digestFingerprint: string | null;
+  failureCategory: string | null;
+  failureOperatorAction: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +40,14 @@ export function toDeploymentSummary(
     deployment.metadata && typeof deployment.metadata.digestFingerprint === 'string'
       ? deployment.metadata.digestFingerprint
       : null;
+  const failureCategory =
+    deployment.metadata && typeof deployment.metadata.failureCategory === 'string'
+      ? deployment.metadata.failureCategory
+      : null;
+  const failureOperatorAction =
+    deployment.metadata && typeof deployment.metadata.failureOperatorAction === 'string'
+      ? deployment.metadata.failureOperatorAction
+      : null;
 
   return {
     id: deployment.id,
@@ -54,6 +64,8 @@ export function toDeploymentSummary(
     gasBudgetSource,
     requestedGasPrice,
     digestFingerprint,
+    failureCategory,
+    failureOperatorAction,
     createdAt: deployment.createdAt,
     updatedAt: deployment.updatedAt,
   };

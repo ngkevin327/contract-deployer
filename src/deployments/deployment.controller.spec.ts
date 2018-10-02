@@ -146,7 +146,13 @@ describe('DeploymentController', () => {
       listNonceLeases: jest.fn(),
       listRequests: jest.fn(),
       listSummaries: jest.fn().mockResolvedValue([
-        { id: 'dep-90', status: 'ready', gasBudgetSource: 'manual-override' },
+        {
+          id: 'dep-90',
+          status: 'ready',
+          gasBudgetSource: 'manual-override',
+          failureCategory: null,
+          failureOperatorAction: null,
+        },
       ]),
       approveRequest: jest.fn(),
     } as any;
@@ -164,7 +170,13 @@ describe('DeploymentController', () => {
         limit: '10' as any,
       }),
     ).resolves.toEqual([
-      { id: 'dep-90', status: 'ready', gasBudgetSource: 'manual-override' },
+      {
+        id: 'dep-90',
+        status: 'ready',
+        gasBudgetSource: 'manual-override',
+        failureCategory: null,
+        failureOperatorAction: null,
+      },
     ]);
     expect(deploymentService.listSummaries).toHaveBeenCalledWith({
       environment: 'staging',

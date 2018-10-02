@@ -258,6 +258,7 @@ so retry and lease behavior can be inspected across restarts.
 11. Record whether the final notes are clear enough for the next on-call engineer to follow.
 12. Record whether the intervention changed any operator guidance that should be documented.
 13. Record the final timestamp for the resolved state.
+14. Record the failure category and suggested operator action shown in the summary, if present.
 
 ## Signing notes
 

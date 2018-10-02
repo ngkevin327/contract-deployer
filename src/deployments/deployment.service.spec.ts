@@ -635,6 +635,8 @@ describe('DeploymentService', () => {
         gasBudgetSource: 'manual-override',
         requestedGasPrice: '18',
         digestFingerprint: 'abc123def456',
+        failureCategory: 'rpc',
+        failureOperatorAction: 'inspect-rpc',
       },
       createdAt: new Date('2018-09-07T09:00:00-05:00'),
       updatedAt: new Date('2018-09-07T09:05:00-05:00'),
@@ -653,6 +655,38 @@ describe('DeploymentService', () => {
         gasBudgetSource: 'manual-override',
         requestedGasPrice: '18',
         digestFingerprint: 'abc123def456',
+        failureCategory: 'rpc',
+        failureOperatorAction: 'inspect-rpc',
+      }),
+    ]);
+  });
+
+  it('keeps failure guidance absent for healthy summaries', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-13b',
+        releaseId: 'rel-13b',
+        contractName: 'TreasuryVault',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Ready,
+        currentStep: 'await-broadcast',
+        attemptCount: 0,
+        requestedBy: 'release-operator',
+        approvedBy: 'release-manager',
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-02T09:30:00-05:00'),
+        updatedAt: new Date('2018-10-02T09:31:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.listSummaries()).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-13b',
+        failureCategory: null,
+        failureOperatorAction: null,
       }),
     ]);
   });
