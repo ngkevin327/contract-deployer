@@ -259,6 +259,13 @@ so retry and lease behavior can be inspected across restarts.
 12. Record whether the intervention changed any operator guidance that should be documented.
 13. Record the final timestamp for the resolved state.
 14. Record the failure category and suggested operator action shown in the summary, if present.
+15. Record the digest fingerprint when signer comparison mattered across retries.
+
+## Summary notes
+
+- deployment summaries should keep healthy rows concise while still surfacing failure guidance when a run actually fails
+- digest fingerprints are intended for operator comparison, not for cryptographic verification
+- approval status should remain visible in summaries even when failure metadata is present
 
 ## Signing notes
 

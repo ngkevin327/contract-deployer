@@ -104,6 +104,44 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - log whether recovery candidate severity dropped after the intervention
 - log whether the recorded notes would be understandable to the next person reviewing the drill
 - log whether the drill suggested any documentation changes
+- log the failure category and operator action shown in the deployment summary before deciding to retry
+
+## Summary drill
+
+1. Create one healthy deployment and one failed deployment.
+2. Compare the summary rows and confirm the failed deployment includes failure guidance.
+3. Confirm the healthy deployment keeps failure fields empty.
+4. If signing occurred, confirm the digest fingerprint is visible without exposing raw signer payloads.
+5. Record whether the summary alone was enough to decide the next operator action.
+
+## Example summary comparison
+
+```json
+{
+  "id": "dep-healthy",
+  "status": "ready",
+  "failureCategory": null,
+  "failureOperatorAction": null,
+  "digestFingerprint": "abc123def456"
+}
+```
+
+```json
+{
+  "id": "dep-failed",
+  "status": "failed",
+  "failureCategory": "rpc",
+  "failureOperatorAction": "inspect-rpc",
+  "digestFingerprint": "abc123def456"
+}
+```
+
+## How to read the comparison
+
+- identical digest fingerprints usually mean the signing inputs stayed stable across retries
+- a populated failure category with an empty digest fingerprint usually means signing never happened
+- a healthy row with a digest fingerprint is normal if the request already reached signing but has not failed
+- a failed row with `review-approval` should send the operator back to approval state before any retry
 
 ## Rollback drills
 

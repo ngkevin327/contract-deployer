@@ -93,6 +93,15 @@ The queue is meant to highlight coordination risk, not to trigger automatic appr
 }
 ```
 
+```json
+{
+  "id": "dep-42",
+  "approvalStatus": "approved",
+  "failureCategory": "approval",
+  "failureOperatorAction": "review-approval"
+}
+```
+
 ## Local validation drill
 
 1. Create a staging deployment and leave it pending approval.
@@ -109,3 +118,10 @@ The queue is meant to highlight coordination risk, not to trigger automatic appr
 - Did expired requests stop showing a misleading `pending` state in later reads?
 - Did the worker continue deferring open approvals without marking them failed?
 - Did the production queue entries become more urgent as expiry approached?
+- Did the deployment summary preserve approval status even when it also showed failure guidance?
+
+## Cross-checks
+
+- If a summary shows `failureCategory: approval`, confirm the approval snapshot or queue explains why.
+- If a summary shows a digest fingerprint, confirm the approval record still matches the release you expect.
+- If a request is approved but failed, verify that operators are not conflating approval state with retry eligibility.
