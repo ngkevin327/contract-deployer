@@ -87,4 +87,31 @@ describe('toDeploymentSummary', () => {
       }),
     );
   });
+
+  it('surfaces dampened retry gas budgets in summaries', () => {
+    expect(
+      toDeploymentSummary({
+        id: 'dep-304',
+        releaseId: 'rel-304',
+        contractName: 'Governor',
+        environment: 'production',
+        network: 'mainnet',
+        status: 'pending',
+        currentStep: 'queued',
+        attemptCount: 3,
+        requestedBy: 'release-operator',
+        approvedBy: 'release-manager',
+        metadata: {
+          approvalStatus: 'approved',
+          gasBudgetSource: 'retry-dampened',
+        },
+        createdAt: new Date('2018-10-03T10:00:00-05:00'),
+        updatedAt: new Date('2018-10-03T10:01:00-05:00'),
+      } as any),
+    ).toEqual(
+      expect.objectContaining({
+        gasBudgetSource: 'retry-dampened',
+      }),
+    );
+  });
 });

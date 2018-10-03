@@ -189,6 +189,7 @@ so retry and lease behavior can be inspected across restarts.
 - release operators should prefer a documented override over silent config changes when responding to a slow or congested network.
 - when no override is provided, the request metadata should still persist null requested gas fields so downstream dashboards can distinguish omitted input from missing serialization.
 - staging overrides are typically used for shared testnet congestion; production overrides should be rare and always correlate with an approval record.
+- repeated production retries should dampen below the hard cap before every attempt converges on the same extreme gas price.
 
 ## Review checklist
 

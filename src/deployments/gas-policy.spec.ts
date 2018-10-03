@@ -11,6 +11,8 @@ describe('GasPolicy', () => {
         gasBumpPercent: 15,
         retryGasBumpPercent: 12,
         retryLimitBumpPercent: 10,
+        retryBurstThreshold: 3,
+        retryBurstCapPercent: 90,
       },
       rinkeby: {
         gasPriceCapGwei: 20,
@@ -18,6 +20,8 @@ describe('GasPolicy', () => {
         gasBumpPercent: 10,
         retryGasBumpPercent: 18,
         retryLimitBumpPercent: 8,
+        retryBurstThreshold: 4,
+        retryBurstCapPercent: 100,
       },
     }),
   } as unknown as ConfigService;
@@ -137,6 +141,52 @@ describe('GasPolicy', () => {
     ).toEqual({
       gasLimit: '295200',
       gasPrice: '50',
+      source: 'retry-bump',
+    });
+  });
+
+  it('dampens repeated mainnet retries before they sit on the hard cap', () => {
+    const policy = new GasPolicy(configService);
+
+    expect(
+      policy.tuneForRetry(
+        TargetNetwork.Mainnet,
+        DeploymentEnvironment.Production,
+        4,
+        {
+          owner: '0x1',
+        },
+        {
+          gasLimit: '246000',
+          gasPrice: '110',
+        },
+      ),
+    ).toEqual({
+      gasLimit: '319800',
+      gasPrice: '108',
+      source: 'retry-dampened',
+    });
+  });
+
+  it('keeps testnet retries on the normal retry bump path', () => {
+    const policy = new GasPolicy(configService);
+
+    expect(
+      policy.tuneForRetry(
+        TargetNetwork.Rinkeby,
+        DeploymentEnvironment.Staging,
+        4,
+        {
+          owner: '0x1',
+        },
+        {
+          gasLimit: '205000',
+          gasPrice: '18',
+        },
+      ),
+    ).toEqual({
+      gasLimit: '254200',
+      gasPrice: '20',
       source: 'retry-bump',
     });
   });

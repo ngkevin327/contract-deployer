@@ -5,7 +5,7 @@ import { DeploymentEnvironment, TargetNetwork } from './dto/create-deployment-re
 export interface GasBudget {
   gasLimit: string;
   gasPrice: string;
-  source: 'network-default' | 'manual-override' | 'production-buffer' | 'retry-bump';
+  source: 'network-default' | 'manual-override' | 'production-buffer' | 'retry-bump' | 'retry-dampened';
 }
 
 interface NetworkGasConfig {
@@ -14,6 +14,8 @@ interface NetworkGasConfig {
   gasBumpPercent?: number;
   retryGasBumpPercent?: number;
   retryLimitBumpPercent?: number;
+  retryBurstThreshold?: number;
+  retryBurstCapPercent?: number;
 }
 
 @Injectable()
@@ -60,6 +62,8 @@ export class GasPolicy {
     const retryLimitBumpPercent = Number(selected.retryLimitBumpPercent || 8);
     const gasPriceCap = Number(selected.gasPriceCapGwei || baseline.gasPrice);
     const gasPriceFloor = Number(selected.minGasPriceGwei || baseline.gasPrice);
+    const retryBurstThreshold = Number(selected.retryBurstThreshold || 3);
+    const retryBurstCapPercent = Number(selected.retryBurstCapPercent || 90);
     const baseGasPrice = Math.max(
       Number(currentBudget && currentBudget.gasPrice ? currentBudget.gasPrice : baseline.gasPrice),
       gasPriceFloor,
@@ -73,14 +77,21 @@ export class GasPolicy {
       Math.round(baseGasPrice * (100 + (retryGasBumpPercent * attemptMultiplier)) / 100),
       gasPriceCap,
     );
+    const dampenedCap = Math.round(gasPriceCap * retryBurstCapPercent / 100);
+    const shouldDampen = attemptCount >= retryBurstThreshold && adjustedGasPrice >= dampenedCap;
     const adjustedGasLimit = Math.round(
       baseGasLimit * (100 + (retryLimitBumpPercent * attemptMultiplier)) / 100,
     );
 
     return {
       gasLimit: String(adjustedGasLimit),
-      gasPrice: String(Math.max(adjustedGasPrice, gasPriceFloor)),
-      source: 'retry-bump',
+      gasPrice: String(
+        Math.max(
+          shouldDampen ? dampenedCap : adjustedGasPrice,
+          gasPriceFloor,
+        ),
+      ),
+      source: shouldDampen ? 'retry-dampened' : 'retry-bump',
     };
   }
 

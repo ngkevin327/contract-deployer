@@ -88,7 +88,7 @@ describe('DeploymentService', () => {
       tuneForRetry: jest.fn().mockReturnValue({
         gasLimit: '242000',
         gasPrice: '24',
-        source: 'retry-bump',
+        source: 'retry-dampened',
       }),
     };
     kmsSigner = {
@@ -291,7 +291,7 @@ describe('DeploymentService', () => {
       gasLimit: '242000',
       gasPrice: '24',
       metadata: expect.objectContaining({
-        gasBudgetSource: 'retry-bump',
+        gasBudgetSource: 'retry-dampened',
         retryAttempt: 2,
       }),
     });
