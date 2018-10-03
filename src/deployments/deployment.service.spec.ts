@@ -1015,6 +1015,11 @@ describe('DeploymentService', () => {
       id: 'dep-17',
       status: DeploymentStatus.Failed,
       attemptCount: 2,
+      metadata: {
+        failureCategory: 'rpc',
+        failureOperatorAction: 'inspect-rpc',
+        retryableFailure: true,
+      },
     } as DeploymentRequestEntity);
 
     await expect(service.getRetryReview('dep-17')).resolves.toEqual({
@@ -1024,6 +1029,9 @@ describe('DeploymentService', () => {
       maxAttempts: 4,
       retryAllowed: true,
       reason: 'retry budget remains',
+      failureCategory: 'rpc',
+      operatorAction: 'inspect-rpc',
+      retryBlockedByPolicy: false,
     });
   });
 
@@ -1032,6 +1040,11 @@ describe('DeploymentService', () => {
       id: 'dep-18',
       status: DeploymentStatus.Failed,
       attemptCount: 4,
+      metadata: {
+        failureCategory: 'rpc',
+        failureOperatorAction: 'inspect-rpc',
+        retryableFailure: true,
+      },
     } as DeploymentRequestEntity);
 
     await expect(service.getRetryReview('dep-18')).resolves.toEqual({
@@ -1041,6 +1054,34 @@ describe('DeploymentService', () => {
       maxAttempts: 4,
       retryAllowed: false,
       reason: 'retry budget exhausted',
+      failureCategory: 'rpc',
+      operatorAction: 'inspect-rpc',
+      retryBlockedByPolicy: false,
+    });
+  });
+
+  it('surfaces policy-blocked retries in the review response', async () => {
+    repository.findOne.mockResolvedValue({
+      id: 'dep-18b',
+      status: DeploymentStatus.Failed,
+      attemptCount: 1,
+      metadata: {
+        failureCategory: 'approval',
+        failureOperatorAction: 'review-approval',
+        retryableFailure: false,
+      },
+    } as DeploymentRequestEntity);
+
+    await expect(service.getRetryReview('dep-18b')).resolves.toEqual({
+      deploymentId: 'dep-18b',
+      status: DeploymentStatus.Failed,
+      attemptCount: 1,
+      maxAttempts: 4,
+      retryAllowed: false,
+      reason: 'retry blocked by failure policy',
+      failureCategory: 'approval',
+      operatorAction: 'review-approval',
+      retryBlockedByPolicy: true,
     });
   });
 

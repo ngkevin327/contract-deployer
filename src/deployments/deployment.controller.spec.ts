@@ -277,6 +277,8 @@ describe('DeploymentController', () => {
       getRetryReview: jest.fn().mockResolvedValue({
         deploymentId: 'dep-101',
         retryAllowed: true,
+        failureCategory: 'rpc',
+        operatorAction: 'inspect-rpc',
       }),
       listNonceLeases: jest.fn(),
       listRequests: jest.fn(),
@@ -293,6 +295,8 @@ describe('DeploymentController', () => {
     await expect(controller.retryReview('dep-101')).resolves.toEqual({
       deploymentId: 'dep-101',
       retryAllowed: true,
+      failureCategory: 'rpc',
+      operatorAction: 'inspect-rpc',
     });
     expect(deploymentService.getRetryReview).toHaveBeenCalledWith('dep-101');
   });

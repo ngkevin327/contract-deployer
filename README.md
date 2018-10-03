@@ -196,6 +196,7 @@ so retry and lease behavior can be inspected across restarts.
 2. Compare the requested gas price with the network cap before assuming an operator typo.
 3. Check whether the deployment summary shows a null requested gas price, which means the request used baseline policy rather than an override.
 4. Check the failure classification metadata before manually retrying a failed deployment.
+5. Use the retry review response to confirm whether retry is blocked by policy rather than by retry budget alone.
 
 ## Recovery candidate notes
 
