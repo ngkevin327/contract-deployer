@@ -51,6 +51,9 @@ describe('toDeploymentSummary', () => {
       } as any),
     ).toEqual(
       expect.objectContaining({
+        approvalStatus: 'unknown',
+        gasBudgetSource: null,
+        requestedGasPrice: null,
         failureCategory: null,
         failureOperatorAction: null,
         digestFingerprint: null,
@@ -111,6 +114,80 @@ describe('toDeploymentSummary', () => {
     ).toEqual(
       expect.objectContaining({
         gasBudgetSource: 'retry-dampened',
+      }),
+    );
+  });
+
+  it('reads summary metadata consistently from a deployment entity', () => {
+    expect(
+      toDeploymentSummary({
+        id: 'dep-305',
+        releaseId: 'rel-305',
+        contractName: 'FeeRouter',
+        environment: 'staging',
+        network: 'rinkeby',
+        status: 'broadcasting',
+        currentStep: 'submitted-to-network',
+        attemptCount: 1,
+        requestedBy: 'release-operator',
+        approvedBy: 'release-manager',
+        metadata: {
+          approvalStatus: 'approved',
+          gasBudgetSource: 'network-default',
+          requestedGasPrice: '22',
+          digestFingerprint: 'def789abc123',
+          failureCategory: 'rpc',
+          failureOperatorAction: 'inspect-rpc',
+        },
+        createdAt: new Date('2018-10-04T09:10:00-05:00'),
+        updatedAt: new Date('2018-10-04T09:14:00-05:00'),
+      } as any),
+    ).toEqual(
+      expect.objectContaining({
+        approvalStatus: 'approved',
+        gasBudgetSource: 'network-default',
+        requestedGasPrice: '22',
+        digestFingerprint: 'def789abc123',
+        failureCategory: 'rpc',
+        failureOperatorAction: 'inspect-rpc',
+      }),
+    );
+  });
+
+  it('ignores malformed metadata values when building summaries', () => {
+    expect(
+      toDeploymentSummary({
+        id: 'dep-306',
+        releaseId: 'rel-306',
+        contractName: 'FeeRouter',
+        environment: 'staging',
+        network: 'rinkeby',
+        status: 'ready',
+        currentStep: 'await-broadcast',
+        attemptCount: 0,
+        requestedBy: 'platform-release',
+        approvedBy: null,
+        metadata: {
+          approvalStatus: true,
+          gasBudgetSource: 12,
+          requestedGasPrice: false,
+          digestFingerprint: 10,
+          failureCategory: ['rpc'],
+          failureOperatorAction: {
+            action: 'inspect-rpc',
+          },
+        },
+        createdAt: new Date('2018-10-04T09:20:00-05:00'),
+        updatedAt: new Date('2018-10-04T09:21:00-05:00'),
+      } as any),
+    ).toEqual(
+      expect.objectContaining({
+        approvalStatus: 'unknown',
+        gasBudgetSource: null,
+        requestedGasPrice: null,
+        digestFingerprint: null,
+        failureCategory: null,
+        failureOperatorAction: null,
       }),
     );
   });

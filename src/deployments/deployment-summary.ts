@@ -1,4 +1,12 @@
 import { DeploymentRequestEntity } from './deployment-request.entity';
+import {
+  readApprovalStatus,
+  readDigestFingerprint,
+  readFailureCategory,
+  readFailureOperatorAction,
+  readGasBudgetSource,
+  readRequestedGasPrice,
+} from './deployment-metadata';
 
 export interface DeploymentSummary {
   id: string;
@@ -24,31 +32,6 @@ export interface DeploymentSummary {
 export function toDeploymentSummary(
   deployment: DeploymentRequestEntity,
 ): DeploymentSummary {
-  const approvalStatus =
-    deployment.metadata && typeof deployment.metadata.approvalStatus === 'string'
-      ? deployment.metadata.approvalStatus
-      : 'unknown';
-  const gasBudgetSource =
-    deployment.metadata && typeof deployment.metadata.gasBudgetSource === 'string'
-      ? deployment.metadata.gasBudgetSource
-      : null;
-  const requestedGasPrice =
-    deployment.metadata && typeof deployment.metadata.requestedGasPrice === 'string'
-      ? deployment.metadata.requestedGasPrice
-      : null;
-  const digestFingerprint =
-    deployment.metadata && typeof deployment.metadata.digestFingerprint === 'string'
-      ? deployment.metadata.digestFingerprint
-      : null;
-  const failureCategory =
-    deployment.metadata && typeof deployment.metadata.failureCategory === 'string'
-      ? deployment.metadata.failureCategory
-      : null;
-  const failureOperatorAction =
-    deployment.metadata && typeof deployment.metadata.failureOperatorAction === 'string'
-      ? deployment.metadata.failureOperatorAction
-      : null;
-
   return {
     id: deployment.id,
     releaseId: deployment.releaseId,
@@ -60,12 +43,12 @@ export function toDeploymentSummary(
     attemptCount: deployment.attemptCount,
     requestedBy: deployment.requestedBy,
     approvedBy: deployment.approvedBy,
-    approvalStatus,
-    gasBudgetSource,
-    requestedGasPrice,
-    digestFingerprint,
-    failureCategory,
-    failureOperatorAction,
+    approvalStatus: readApprovalStatus(deployment),
+    gasBudgetSource: readGasBudgetSource(deployment),
+    requestedGasPrice: readRequestedGasPrice(deployment),
+    digestFingerprint: readDigestFingerprint(deployment),
+    failureCategory: readFailureCategory(deployment),
+    failureOperatorAction: readFailureOperatorAction(deployment),
     createdAt: deployment.createdAt,
     updatedAt: deployment.updatedAt,
   };
