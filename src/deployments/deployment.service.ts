@@ -15,6 +15,7 @@ import {
 import { classifyDeploymentFailure } from './deployment-failure-classifier';
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
+import { readApprovalStatus } from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
@@ -138,11 +139,17 @@ export class DeploymentService {
       take,
     });
 
-    if (query.includeFailures) {
-      return deployments;
+    const filtered = query.includeFailures
+      ? deployments
+      : deployments.filter((deployment) => deployment.status !== DeploymentStatus.Failed);
+
+    if (!query.approvalStatus) {
+      return filtered;
     }
 
-    return deployments.filter((deployment) => deployment.status !== DeploymentStatus.Failed);
+    return filtered.filter(
+      (deployment) => readApprovalStatus(deployment) === query.approvalStatus,
+    );
   }
 
   async listSummaries(query: ListDeploymentsQuery = {}): Promise<DeploymentSummary[]> {

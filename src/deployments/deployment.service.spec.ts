@@ -617,6 +617,105 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('filters request listings by approval status after loading recent rows', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-filter-1',
+        status: DeploymentStatus.Pending,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        createdAt: new Date('2018-10-05T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-filter-2',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-05T08:55:00-05:00'),
+      },
+      {
+        id: 'dep-filter-3',
+        status: DeploymentStatus.Pending,
+        metadata: null,
+        createdAt: new Date('2018-10-05T08:45:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'approved',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-filter-2',
+      }),
+    ]);
+  });
+
+  it('applies approval filtering after failed deployments are removed by default', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-filter-4',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-05T09:20:00-05:00'),
+      },
+      {
+        id: 'dep-filter-5',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-05T09:10:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'approved',
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-filter-5',
+      }),
+    ]);
+  });
+
+  it('treats missing approval metadata as unknown during filtering', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-filter-6',
+        status: DeploymentStatus.Pending,
+        metadata: null,
+        createdAt: new Date('2018-10-05T09:30:00-05:00'),
+      },
+      {
+        id: 'dep-filter-7',
+        status: DeploymentStatus.Pending,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-05T09:25:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'unknown',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-filter-6',
+      }),
+    ]);
+  });
+
   it('maps request listings into deployment summaries for dashboards', async () => {
     repository.find.mockResolvedValue([
       {

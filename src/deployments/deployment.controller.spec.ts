@@ -25,12 +25,14 @@ describe('DeploymentController', () => {
 
     await controller.list({
       requestedBy: 'release-operator',
+      approvalStatus: ' Approved ' as any,
       includeFailures: 'true' as any,
       limit: '25' as any,
     });
 
     expect(deploymentService.listRequests).toHaveBeenCalledWith({
       requestedBy: 'release-operator',
+      approvalStatus: 'approved',
       includeFailures: true,
       limit: 25,
     });
@@ -166,6 +168,7 @@ describe('DeploymentController', () => {
     await expect(
       controller.listSummaries({
         environment: 'staging' as any,
+        approvalStatus: 'PENDING' as any,
         includeFailures: 'false' as any,
         limit: '10' as any,
       }),
@@ -180,6 +183,7 @@ describe('DeploymentController', () => {
     ]);
     expect(deploymentService.listSummaries).toHaveBeenCalledWith({
       environment: 'staging',
+      approvalStatus: 'pending',
       includeFailures: false,
       limit: 10,
     });
