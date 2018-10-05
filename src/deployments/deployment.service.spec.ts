@@ -716,6 +716,107 @@ describe('DeploymentService', () => {
     ]);
   });
 
+  it('filters request listings by failure category after approval filtering', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-failure-filter-1',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-05T14:05:00-05:00'),
+      },
+      {
+        id: 'dep-failure-filter-2',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'nonce',
+        },
+        createdAt: new Date('2018-10-05T14:00:00-05:00'),
+      },
+      {
+        id: 'dep-failure-filter-3',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          approvalStatus: 'pending',
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-05T13:55:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'approved',
+        failureCategory: 'rpc',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-failure-filter-1',
+      }),
+    ]);
+  });
+
+  it('keeps healthy rows out of failure-category filters when failures are excluded', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-failure-filter-4',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-05T14:25:00-05:00'),
+      },
+      {
+        id: 'dep-failure-filter-5',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-05T14:15:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        failureCategory: 'rpc',
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('ignores rows without a matching failure category when metadata is absent', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-failure-filter-6',
+        status: DeploymentStatus.Failed,
+        metadata: null,
+        createdAt: new Date('2018-10-05T15:45:00-05:00'),
+      },
+      {
+        id: 'dep-failure-filter-7',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          failureCategory: 'approval',
+        },
+        createdAt: new Date('2018-10-05T15:35:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        failureCategory: 'approval',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-failure-filter-7',
+      }),
+    ]);
+  });
+
   it('maps request listings into deployment summaries for dashboards', async () => {
     repository.find.mockResolvedValue([
       {

@@ -15,7 +15,7 @@ import {
 import { classifyDeploymentFailure } from './deployment-failure-classifier';
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
-import { readApprovalStatus } from './deployment-metadata';
+import { readApprovalStatus, readFailureCategory } from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
@@ -143,12 +143,16 @@ export class DeploymentService {
       ? deployments
       : deployments.filter((deployment) => deployment.status !== DeploymentStatus.Failed);
 
-    if (!query.approvalStatus) {
-      return filtered;
+    const approvalFiltered = query.approvalStatus
+      ? filtered.filter((deployment) => readApprovalStatus(deployment) === query.approvalStatus)
+      : filtered;
+
+    if (!query.failureCategory) {
+      return approvalFiltered;
     }
 
-    return filtered.filter(
-      (deployment) => readApprovalStatus(deployment) === query.approvalStatus,
+    return approvalFiltered.filter(
+      (deployment) => readFailureCategory(deployment) === query.failureCategory,
     );
   }
 

@@ -26,6 +26,7 @@ describe('DeploymentController', () => {
     await controller.list({
       requestedBy: 'release-operator',
       approvalStatus: ' Approved ' as any,
+      failureCategory: ' RPC ' as any,
       includeFailures: 'true' as any,
       limit: '25' as any,
     });
@@ -33,6 +34,7 @@ describe('DeploymentController', () => {
     expect(deploymentService.listRequests).toHaveBeenCalledWith({
       requestedBy: 'release-operator',
       approvalStatus: 'approved',
+      failureCategory: 'rpc',
       includeFailures: true,
       limit: 25,
     });
@@ -169,6 +171,7 @@ describe('DeploymentController', () => {
       controller.listSummaries({
         environment: 'staging' as any,
         approvalStatus: 'PENDING' as any,
+        failureCategory: 'Nonce' as any,
         includeFailures: 'false' as any,
         limit: '10' as any,
       }),
@@ -184,6 +187,7 @@ describe('DeploymentController', () => {
     expect(deploymentService.listSummaries).toHaveBeenCalledWith({
       environment: 'staging',
       approvalStatus: 'pending',
+      failureCategory: 'nonce',
       includeFailures: false,
       limit: 10,
     });

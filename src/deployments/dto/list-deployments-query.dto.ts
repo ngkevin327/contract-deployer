@@ -6,6 +6,7 @@ export interface ListDeploymentsQuery {
   environment?: DeploymentEnvironment;
   network?: TargetNetwork;
   approvalStatus?: string;
+  failureCategory?: string;
   requestedBy?: string;
   releaseId?: string;
   contractName?: string;
