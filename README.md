@@ -268,6 +268,26 @@ so retry and lease behavior can be inspected across restarts.
 - deployment summaries should keep healthy rows concise while still surfacing failure guidance when a run actually fails
 - digest fingerprints are intended for operator comparison, not for cryptographic verification
 - approval status should remain visible in summaries even when failure metadata is present
+- summary rollups should include failures even when the list view hides them, otherwise the aggregate stops reflecting incident load
+- rollups are intended for dashboards and review calls; the raw summary list is still the right tool when an operator needs deployment ids
+
+## Summary rollup notes
+
+- `GET /deployments/summary-rollup` reuses the summary filters and returns aggregate counts for status, approval backlog, and classified failures.
+- the rollup endpoint is useful when incident response starts with "what kind of breakage do we have?" rather than "which exact request failed?"
+- `awaitingApproval` is intentionally narrow and counts only `pending` requests whose approval metadata is still `pending`.
+- `withRetryableFailures` helps separate failures that can move with another retry from failures that need an approval or request change.
+- failure-category counts come from deployment metadata rather than from parsing failure reasons on the fly, so they remain stable across dashboards.
+- operators should compare rollups before and after interventions to tell whether they improved the mix of active versus failed work.
+- rollups are most trustworthy when operators reuse the same filter set between checks.
+
+## Rollup workflow
+
+1. Open `GET /deployments/summary-rollup?environment=production` at the start of incident triage.
+2. Compare `failed` with `active` to decide whether the queue is stalled or merely busy.
+3. Check `failureCategories` to decide which detailed endpoint to open next.
+4. Use the regular summary list to find the exact deployment ids that match the rollup signal.
+5. Re-run the same rollup after intervention to confirm the failure mix actually changed.
 
 ## Signing notes
 
