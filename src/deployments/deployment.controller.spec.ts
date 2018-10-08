@@ -222,6 +222,50 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns a deployment status rollup with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getStatusRollup: jest.fn().mockResolvedValue({
+        total: 3,
+        failed: 1,
+        awaitingApproval: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.summaryRollup({
+        environment: 'production' as any,
+        approvalStatus: ' Approved ' as any,
+        failureCategory: 'RPC' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      total: 3,
+      failed: 1,
+      awaitingApproval: 1,
+    });
+    expect(deploymentService.getStatusRollup).toHaveBeenCalledWith({
+      environment: 'production',
+      approvalStatus: 'approved',
+      failureCategory: 'rpc',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

@@ -861,6 +861,60 @@ describe('DeploymentService', () => {
     ]);
   });
 
+  it('builds a status rollup from recent deployments including failures', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-rollup-1',
+        status: DeploymentStatus.Pending,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        createdAt: new Date('2018-10-08T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-rollup-2',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+          retryableFailure: true,
+        },
+        createdAt: new Date('2018-10-08T08:50:00-05:00'),
+      },
+      {
+        id: 'dep-rollup-3',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-08T08:40:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.getStatusRollup({
+        environment: DeploymentEnvironment.Staging,
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        total: 3,
+        active: 2,
+        failed: 1,
+        awaitingApproval: 1,
+        withRetryableFailures: 1,
+      }),
+    );
+    expect(repository.find).toHaveBeenCalledWith({
+      where: {
+        environment: DeploymentEnvironment.Staging,
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+      take: 50,
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {

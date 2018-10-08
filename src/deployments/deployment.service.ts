@@ -15,6 +15,7 @@ import {
 import { classifyDeploymentFailure } from './deployment-failure-classifier';
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
+import { buildDeploymentStatusRollup, DeploymentStatusRollup } from './deployment-status-rollup';
 import { readApprovalStatus, readFailureCategory } from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -160,6 +161,15 @@ export class DeploymentService {
     const deployments = await this.listRequests(query);
 
     return deployments.map((deployment) => toDeploymentSummary(deployment));
+  }
+
+  async getStatusRollup(query: ListDeploymentsQuery = {}): Promise<DeploymentStatusRollup> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildDeploymentStatusRollup(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
