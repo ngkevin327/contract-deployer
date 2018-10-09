@@ -13,6 +13,7 @@ import {
   toDeploymentApprovalSnapshot,
 } from './deployment-approval-snapshot';
 import { classifyDeploymentFailure } from './deployment-failure-classifier';
+import { buildDeploymentFailureRollup, DeploymentFailureRollup } from './deployment-failure-rollup';
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { buildDeploymentStatusRollup, DeploymentStatusRollup } from './deployment-status-rollup';
@@ -170,6 +171,15 @@ export class DeploymentService {
     });
 
     return buildDeploymentStatusRollup(deployments);
+  }
+
+  async getFailureRollup(query: ListDeploymentsQuery = {}): Promise<DeploymentFailureRollup> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildDeploymentFailureRollup(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

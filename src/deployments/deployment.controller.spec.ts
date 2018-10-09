@@ -266,6 +266,46 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns a deployment failure rollup with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getFailureRollup: jest.fn().mockResolvedValue({
+        totalFailures: 2,
+        retryableFailures: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.failureRollup({
+        environment: 'staging' as any,
+        failureCategory: 'RPC' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      totalFailures: 2,
+      retryableFailures: 1,
+    });
+    expect(deploymentService.getFailureRollup).toHaveBeenCalledWith({
+      environment: 'staging',
+      failureCategory: 'rpc',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

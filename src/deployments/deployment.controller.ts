@@ -61,6 +61,11 @@ export class DeploymentController {
     return this.deploymentService.getStatusRollup(normalizeListDeploymentsQuery(query));
   }
 
+  @Get('failure-rollup')
+  failureRollup(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getFailureRollup(normalizeListDeploymentsQuery(query));
+  }
+
   @Get('nonce-leases')
   listNonceLeases(
     @Query('walletAddress') walletAddress?: string,

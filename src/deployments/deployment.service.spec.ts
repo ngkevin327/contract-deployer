@@ -915,6 +915,66 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds a failure rollup from failed deployments in the filtered set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-failure-rollup-1',
+        status: DeploymentStatus.Failed,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+          failureOperatorAction: 'inspect-rpc',
+          retryableFailure: true,
+        },
+        createdAt: new Date('2018-10-09T15:00:00-05:00'),
+      },
+      {
+        id: 'dep-failure-rollup-2',
+        status: DeploymentStatus.Failed,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'approval',
+          failureOperatorAction: 'review-approval',
+          retryableFailure: false,
+        },
+        createdAt: new Date('2018-10-09T14:50:00-05:00'),
+      },
+      {
+        id: 'dep-failure-rollup-3',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-09T14:40:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.getFailureRollup({
+        environment: DeploymentEnvironment.Production,
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        totalFailures: 2,
+        retryableFailures: 1,
+        byCategory: expect.arrayContaining([
+          expect.objectContaining({
+            category: 'rpc',
+          }),
+          expect.objectContaining({
+            category: 'approval',
+          }),
+        ]),
+      }),
+    );
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {
