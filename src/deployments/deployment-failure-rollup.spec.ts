@@ -14,6 +14,8 @@ describe('buildDeploymentFailureRollup', () => {
             failureOperatorAction: 'inspect-rpc',
             retryableFailure: true,
           },
+          createdAt: new Date('2018-10-11T08:35:00-05:00'),
+          updatedAt: new Date('2018-10-11T08:40:00-05:00'),
         },
         {
           id: 'dep-2',
@@ -25,6 +27,8 @@ describe('buildDeploymentFailureRollup', () => {
             failureOperatorAction: 'review-approval',
             retryableFailure: false,
           },
+          createdAt: new Date('2018-10-11T08:50:00-05:00'),
+          updatedAt: new Date('2018-10-11T08:55:00-05:00'),
         },
         {
           id: 'dep-3',
@@ -36,6 +40,8 @@ describe('buildDeploymentFailureRollup', () => {
             failureOperatorAction: 'inspect-rpc',
             retryableFailure: true,
           },
+          createdAt: new Date('2018-10-11T09:00:00-05:00'),
+          updatedAt: new Date('2018-10-11T09:10:00-05:00'),
         },
         {
           id: 'dep-4',
@@ -47,11 +53,15 @@ describe('buildDeploymentFailureRollup', () => {
             failureOperatorAction: 'inspect-rpc',
             retryableFailure: true,
           },
+          createdAt: new Date('2018-10-11T09:12:00-05:00'),
+          updatedAt: new Date('2018-10-11T09:12:00-05:00'),
         },
       ] as any),
     ).toEqual({
       totalFailures: 3,
       retryableFailures: 2,
+      oldestFailureAt: new Date('2018-10-11T08:40:00-05:00'),
+      newestFailureAt: new Date('2018-10-11T09:10:00-05:00'),
       byCategory: [
         {
           category: 'approval',
@@ -92,6 +102,16 @@ describe('buildDeploymentFailureRollup', () => {
           count: 1,
         },
       ],
+      retryableByEnvironment: [
+        {
+          environment: 'production',
+          count: 1,
+        },
+        {
+          environment: 'staging',
+          count: 1,
+        },
+      ],
     });
   });
 
@@ -104,6 +124,8 @@ describe('buildDeploymentFailureRollup', () => {
           environment: 'staging',
           network: 'rinkeby',
           metadata: {},
+          createdAt: new Date('2018-10-11T10:00:00-05:00'),
+          updatedAt: new Date('2018-10-11T10:00:00-05:00'),
         },
         {
           id: 'dep-11',
@@ -111,11 +133,15 @@ describe('buildDeploymentFailureRollup', () => {
           environment: 'staging',
           network: 'rinkeby',
           metadata: null,
+          createdAt: new Date('2018-10-11T10:05:00-05:00'),
+          updatedAt: new Date('2018-10-11T10:05:00-05:00'),
         },
       ] as any),
     ).toEqual({
       totalFailures: 2,
       retryableFailures: 0,
+      oldestFailureAt: new Date('2018-10-11T10:00:00-05:00'),
+      newestFailureAt: new Date('2018-10-11T10:05:00-05:00'),
       byCategory: [],
       byOperatorAction: [],
       byEnvironment: [
@@ -130,6 +156,7 @@ describe('buildDeploymentFailureRollup', () => {
           count: 2,
         },
       ],
+      retryableByEnvironment: [],
     });
   });
 
@@ -150,10 +177,49 @@ describe('buildDeploymentFailureRollup', () => {
     ).toEqual({
       totalFailures: 0,
       retryableFailures: 0,
+      oldestFailureAt: null,
+      newestFailureAt: null,
       byCategory: [],
       byOperatorAction: [],
       byEnvironment: [],
       byNetwork: [],
+      retryableByEnvironment: [],
     });
+  });
+
+  it('prefers updatedAt over createdAt when tracking failure boundaries', () => {
+    expect(
+      buildDeploymentFailureRollup([
+        {
+          id: 'dep-30',
+          status: 'failed',
+          environment: 'production',
+          network: 'mainnet',
+          metadata: {
+            failureCategory: 'rpc',
+            retryableFailure: true,
+          },
+          createdAt: new Date('2018-10-11T08:00:00-05:00'),
+          updatedAt: new Date('2018-10-11T08:45:00-05:00'),
+        },
+        {
+          id: 'dep-31',
+          status: 'failed',
+          environment: 'production',
+          network: 'mainnet',
+          metadata: {
+            failureCategory: 'rpc',
+            retryableFailure: false,
+          },
+          createdAt: new Date('2018-10-11T08:10:00-05:00'),
+          updatedAt: new Date('2018-10-11T09:15:00-05:00'),
+        },
+      ] as any),
+    ).toEqual(
+      expect.objectContaining({
+        oldestFailureAt: new Date('2018-10-11T08:45:00-05:00'),
+        newestFailureAt: new Date('2018-10-11T09:15:00-05:00'),
+      }),
+    );
   });
 });

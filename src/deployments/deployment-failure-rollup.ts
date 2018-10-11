@@ -8,6 +8,8 @@ import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.
 export interface DeploymentFailureRollup {
   totalFailures: number;
   retryableFailures: number;
+  oldestFailureAt: Date | null;
+  newestFailureAt: Date | null;
   byCategory: Array<{
     category: string;
     count: number;
@@ -24,6 +26,10 @@ export interface DeploymentFailureRollup {
     network: string;
     count: number;
   }>;
+  retryableByEnvironment: Array<{
+    environment: string;
+    count: number;
+  }>;
 }
 
 export function buildDeploymentFailureRollup(
@@ -38,6 +44,8 @@ export function buildDeploymentFailureRollup(
     retryableFailures: failedDeployments.filter(
       (deployment) => readRetryableFailure(deployment) === true,
     ).length,
+    oldestFailureAt: readFailureBoundary(failedDeployments, 'oldest'),
+    newestFailureAt: readFailureBoundary(failedDeployments, 'newest'),
     byCategory: toSortedBuckets(
       failedDeployments
         .map((deployment) => readFailureCategory(deployment))
@@ -58,7 +66,43 @@ export function buildDeploymentFailureRollup(
       failedDeployments.map((deployment) => deployment.network),
       'network',
     ),
+    retryableByEnvironment: toSortedBuckets(
+      failedDeployments
+        .filter((deployment) => readRetryableFailure(deployment) === true)
+        .map((deployment) => deployment.environment),
+      'environment',
+    ) as Array<{
+      environment: string;
+      count: number;
+    }>,
   };
+}
+
+function readFailureBoundary(
+  failedDeployments: DeploymentRequestEntity[],
+  direction: 'oldest' | 'newest',
+): Date | null {
+  if (failedDeployments.length === 0) {
+    return null;
+  }
+
+  return failedDeployments.reduce<Date | null>((boundary, deployment) => {
+    if (!deployment.updatedAt && !deployment.createdAt) {
+      return boundary;
+    }
+
+    const candidate = deployment.updatedAt || deployment.createdAt;
+
+    if (!boundary) {
+      return candidate;
+    }
+
+    if (direction === 'oldest') {
+      return candidate < boundary ? candidate : boundary;
+    }
+
+    return candidate > boundary ? candidate : boundary;
+  }, null);
 }
 
 function toSortedBuckets(
