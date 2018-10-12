@@ -92,11 +92,18 @@ progress a request past the preflight stages in higher environments.
 ## Approval endpoints
 
 - `GET /deployments/approval-queue` lists pending approvals with urgency metadata.
+- `GET /deployments/approval-overview` returns aggregate approval backlog counts for dashboards.
 - `GET /deployments/:id/approval` returns the current approval state for a single deployment.
 - `POST /deployments/:id/approve/:approvedBy` stores the approver and any incident-only override reason.
 - see `docs/approval-operations.md` for the operator workflow and local validation drill.
 - queue consumers should keep expired approvals separate from open pending approvals so backlog counts remain meaningful.
 - approval snapshots are a better fit than raw deployment records when a dashboard only needs operator-facing approval state.
+- approval overviews are a better fit than queue entries when the operator needs backlog size rather than individual request details.
+- review the approval overview before paging engineering so approval debt is not mistaken for infrastructure failure.
+- use the queue after the overview points to urgency, not as the first backlog measurement tool.
+- combine the overview with the queue when production backlog and expiry risk both matter.
+- approval overview filters should stay consistent across handoffs.
+- approval backlog should be measured before escalating worker capacity.
 
 ## Recommended local overrides
 

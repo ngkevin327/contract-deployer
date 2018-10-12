@@ -8,8 +8,76 @@ the full database row.
 ## Surfaces
 
 - `GET /deployments/approval-queue` returns pending approval entries sorted by urgency.
+- `GET /deployments/approval-overview` returns aggregate approval backlog counts for dashboards and incident calls.
 - `GET /deployments/:id/approval` returns the approval state for a single deployment.
 - `POST /deployments/:id/approve/:approvedBy` records the approver and optional override reason.
+
+## Overview fields
+
+- `totalManualApprovals` counts requests that actually require or required approval at some point.
+- `pendingApprovals` counts only requests that are still pending and still blocked on approval.
+- `expiredApprovals` counts requests whose approval window already closed.
+- `approvedWithOverride` counts requests approved under incident or exception handling.
+- `productionPending` isolates the production slice of the pending backlog.
+- `byEnvironment` gives one compact record per environment with total, pending, and expired counts.
+
+## Overview use cases
+
+- start with the overview when the first question is "how much approval work is in flight?" rather than "which single request should I open first?"
+- compare `pendingApprovals` with `expiredApprovals` to tell whether the team is behind or simply busy.
+- compare `productionPending` against `byEnvironment.staging.pending` before escalating a release delay.
+- use the queue only after the overview suggests there is enough urgency to inspect individual items.
+- use the per-deployment snapshot after the queue identified the exact request you want to approve or re-request.
+
+## Overview reading guide
+
+- a rising `pendingApprovals` count without a matching rise in `expiredApprovals` usually points to release coordination lag rather than a broken worker path.
+- a rising `expiredApprovals` count means the team is missing approval windows, which is materially different from a healthy but busy queue.
+- `approvedWithOverride` should stay low; if it climbs, review whether the release process is leaning on incident exceptions too often.
+- `productionPending` is the fastest signal that a release train may be blocked on people rather than on infrastructure.
+- `byEnvironment` is useful for showing that staging noise should not automatically be treated like production risk.
+
+## Suggested queries
+
+- `GET /deployments/approval-overview?environment=production`
+- `GET /deployments/approval-overview?approvalStatus=pending`
+- `GET /deployments/approval-overview?environment=staging&approvalStatus=expired`
+- `GET /deployments/approval-overview?requestedBy=platform-release`
+
+## Triage patterns
+
+1. Use the overview first during handoff between release managers.
+2. If `productionPending` is non-zero, pivot into the queue immediately.
+3. If `expiredApprovals` is non-zero, check whether those requests still appear in deployment summaries as failures.
+4. If `approvedWithOverride` increased, capture the incident context before the next shift change.
+5. Re-run the same overview after approvals are granted to confirm the backlog actually moved.
+
+## Shift handoff notes
+
+- include the latest overview payload in handoff notes when approvals are the bottleneck.
+- call out whether the backlog is mostly staging or production so the next operator knows how aggressively to respond.
+- if overrides were used, note whether they were incident-driven or simply release-schedule driven.
+- record whether any expired approvals were deliberately left to be re-requested later.
+
+## Questions to ask before approving from the backlog
+
+- Is the request still the intended release for that environment?
+- Has the approval window already shortened enough that the worker may miss it again?
+- Does the summary or failure rollup suggest this request is part of a larger infrastructure issue?
+- Is the request production-critical, or is staging backlog creating noise around a smaller incident?
+- Did a previous shift already approve a similar request with an override?
+
+## Review shortcuts
+
+- overview first for scale
+- queue second for urgency
+- snapshot third for a single request decision
+- summary if the request already failed
+- timeline if the request state looks inconsistent
+- health if the worker may already be acting
+- queue ordering should still decide which individual request to inspect first
+- overview filters should be recorded in handoff notes
+- backlog shifts should be compared against the same filter set
 
 ## Queue fields
 
@@ -73,6 +141,30 @@ The queue is meant to highlight coordination risk, not to trigger automatic appr
 
 ```json
 {
+  "totalManualApprovals": 5,
+  "pendingApprovals": 2,
+  "expiredApprovals": 1,
+  "approvedWithOverride": 1,
+  "productionPending": 1,
+  "byEnvironment": [
+    {
+      "environment": "production",
+      "total": 3,
+      "pending": 1,
+      "expired": 1
+    },
+    {
+      "environment": "staging",
+      "total": 2,
+      "pending": 1,
+      "expired": 0
+    }
+  ]
+}
+```
+
+```json
+{
   "deploymentId": "dep-42",
   "approvalStatus": "pending",
   "priority": "high",
@@ -125,3 +217,4 @@ The queue is meant to highlight coordination risk, not to trigger automatic appr
 - If a summary shows `failureCategory: approval`, confirm the approval snapshot or queue explains why.
 - If a summary shows a digest fingerprint, confirm the approval record still matches the release you expect.
 - If a request is approved but failed, verify that operators are not conflating approval state with retry eligibility.
+- If the overview shows a growing expired count, confirm operators are not relying only on the queue and missing stalled approvals in older requests.
