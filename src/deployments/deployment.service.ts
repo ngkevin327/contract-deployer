@@ -12,6 +12,10 @@ import {
   DeploymentApprovalSnapshot,
   toDeploymentApprovalSnapshot,
 } from './deployment-approval-snapshot';
+import {
+  buildDeploymentApprovalOverview,
+  DeploymentApprovalOverview,
+} from './deployment-approval-overview';
 import { classifyDeploymentFailure } from './deployment-failure-classifier';
 import { buildDeploymentFailureRollup, DeploymentFailureRollup } from './deployment-failure-rollup';
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
@@ -180,6 +184,15 @@ export class DeploymentService {
     });
 
     return buildDeploymentFailureRollup(deployments);
+  }
+
+  async getApprovalOverview(query: ListDeploymentsQuery = {}): Promise<DeploymentApprovalOverview> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildDeploymentApprovalOverview(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

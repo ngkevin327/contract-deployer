@@ -89,6 +89,11 @@ export class DeploymentController {
     return this.deploymentService.listApprovalQueue(limit ? Number(limit) : undefined);
   }
 
+  @Get('approval-overview')
+  approvalOverview(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getApprovalOverview(normalizeListDeploymentsQuery(query));
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

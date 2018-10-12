@@ -306,6 +306,48 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns an approval overview with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getApprovalOverview: jest.fn().mockResolvedValue({
+        totalManualApprovals: 3,
+        pendingApprovals: 2,
+        approvedWithOverride: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.approvalOverview({
+        environment: 'production' as any,
+        approvalStatus: 'PENDING' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      totalManualApprovals: 3,
+      pendingApprovals: 2,
+      approvedWithOverride: 1,
+    });
+    expect(deploymentService.getApprovalOverview).toHaveBeenCalledWith({
+      environment: 'production',
+      approvalStatus: 'pending',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

@@ -975,6 +975,55 @@ describe('DeploymentService', () => {
     );
   });
 
+  it('builds an approval overview from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-approval-overview-1',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        createdAt: new Date('2018-10-12T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-approval-overview-2',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: true,
+        },
+        createdAt: new Date('2018-10-12T08:45:00-05:00'),
+      },
+      {
+        id: 'dep-approval-overview-3',
+        status: DeploymentStatus.Failed,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          approvalStatus: 'expired',
+        },
+        createdAt: new Date('2018-10-12T08:30:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.getApprovalOverview({
+        environment: DeploymentEnvironment.Production,
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        totalManualApprovals: 3,
+        pendingApprovals: 1,
+        expiredApprovals: 1,
+        approvedWithOverride: 1,
+      }),
+    );
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {
