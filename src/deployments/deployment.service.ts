@@ -27,6 +27,7 @@ import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
 import { KmsSigner } from './kms-signer';
 import { NonceAllocator } from './nonce-allocator';
+import { buildDeploymentNoncePressure, DeploymentNoncePressure } from './deployment-nonce-pressure';
 import { NonceLeaseSummary } from './nonce-lease-summary';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 import { RollbackPlanBuilder } from './rollback-plan';
@@ -193,6 +194,15 @@ export class DeploymentService {
     });
 
     return buildDeploymentApprovalOverview(deployments);
+  }
+
+  async getNoncePressure(query: ListDeploymentsQuery = {}): Promise<DeploymentNoncePressure> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildDeploymentNoncePressure(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

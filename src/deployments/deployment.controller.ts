@@ -94,6 +94,11 @@ export class DeploymentController {
     return this.deploymentService.getApprovalOverview(normalizeListDeploymentsQuery(query));
   }
 
+  @Get('nonce-pressure')
+  noncePressure(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getNoncePressure(normalizeListDeploymentsQuery(query));
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

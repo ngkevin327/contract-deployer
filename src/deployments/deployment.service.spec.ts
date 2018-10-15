@@ -1024,6 +1024,54 @@ describe('DeploymentService', () => {
     );
   });
 
+  it('builds nonce pressure from reserved deployments in the filtered set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-nonce-pressure-1',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          nonceLeaseId: 'lease-1',
+        },
+        createdAt: new Date('2018-10-15T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-nonce-pressure-2',
+        status: DeploymentStatus.Broadcasting,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          nonceLeaseId: 'lease-2',
+        },
+        createdAt: new Date('2018-10-15T08:45:00-05:00'),
+      },
+      {
+        id: 'dep-nonce-pressure-3',
+        status: DeploymentStatus.Confirming,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Rinkeby,
+        metadata: {
+          nonceLeaseId: 'lease-3',
+        },
+        createdAt: new Date('2018-10-15T08:30:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.getNoncePressure({
+        environment: DeploymentEnvironment.Production,
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        activeReservations: 3,
+        blockedReadyDeployments: 1,
+        broadcastingDeployments: 1,
+        confirmingDeployments: 1,
+      }),
+    );
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {

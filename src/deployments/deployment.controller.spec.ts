@@ -348,6 +348,44 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns nonce pressure with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getNoncePressure: jest.fn().mockResolvedValue({
+        activeReservations: 2,
+        blockedReadyDeployments: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.noncePressure({
+        environment: 'production' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      activeReservations: 2,
+      blockedReadyDeployments: 1,
+    });
+    expect(deploymentService.getNoncePressure).toHaveBeenCalledWith({
+      environment: 'production',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),
