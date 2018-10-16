@@ -1072,6 +1072,62 @@ describe('DeploymentService', () => {
     );
   });
 
+  it('builds signer summary from signed deployments in the filtered set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-signer-summary-1',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          digestFingerprint: 'abc123',
+        },
+        createdAt: new Date('2018-10-16T15:00:00-05:00'),
+      },
+      {
+        id: 'dep-signer-summary-2',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {},
+        createdAt: new Date('2018-10-16T14:45:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.getSignerSummary({
+        environment: DeploymentEnvironment.Production,
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        totalSignedDeployments: 2,
+        deploymentsWithFingerprint: 1,
+      }),
+    );
+  });
+
+  it('keeps signer summary empty when the filtered set has no signer aliases', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-signer-summary-3',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        signerKeyId: null,
+        metadata: null,
+        createdAt: new Date('2018-10-16T15:30:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getSignerSummary()).resolves.toEqual({
+      totalSignedDeployments: 0,
+      deploymentsWithFingerprint: 0,
+      bySigner: [],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {

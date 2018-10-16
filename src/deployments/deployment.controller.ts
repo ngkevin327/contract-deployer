@@ -99,6 +99,11 @@ export class DeploymentController {
     return this.deploymentService.getNoncePressure(normalizeListDeploymentsQuery(query));
   }
 
+  @Get('signer-summary')
+  signerSummary(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getSignerSummary(normalizeListDeploymentsQuery(query));
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

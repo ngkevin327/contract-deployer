@@ -21,6 +21,7 @@ import { buildDeploymentFailureRollup, DeploymentFailureRollup } from './deploym
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { buildDeploymentStatusRollup, DeploymentStatusRollup } from './deployment-status-rollup';
+import { buildDeploymentSignerSummary, DeploymentSignerSummary } from './deployment-signer-summary';
 import { readApprovalStatus, readFailureCategory } from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -203,6 +204,15 @@ export class DeploymentService {
     });
 
     return buildDeploymentNoncePressure(deployments);
+  }
+
+  async getSignerSummary(query: ListDeploymentsQuery = {}): Promise<DeploymentSignerSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildDeploymentSignerSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
