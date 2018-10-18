@@ -1128,6 +1128,63 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds release activity summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-release-summary-1',
+        releaseId: 'rel-a',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        createdAt: new Date('2018-10-18T15:00:00-05:00'),
+      },
+      {
+        id: 'dep-release-summary-2',
+        releaseId: 'rel-a',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-18T14:50:00-05:00'),
+      },
+      {
+        id: 'dep-release-summary-3',
+        releaseId: 'rel-b',
+        status: DeploymentStatus.Failed,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        metadata: {
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-18T14:40:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getReleaseActivitySummary()).resolves.toEqual(
+      expect.objectContaining({
+        totalReleases: 2,
+        releasesWithFailures: 1,
+        releasesAwaitingApproval: 1,
+      }),
+    );
+  });
+
+  it('returns an empty release activity summary when no deployments match', async () => {
+    repository.find.mockResolvedValue([] as DeploymentRequestEntity[]);
+
+    await expect(service.getReleaseActivitySummary()).resolves.toEqual({
+      totalReleases: 0,
+      releasesWithFailures: 0,
+      releasesAwaitingApproval: 0,
+      releases: [],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {

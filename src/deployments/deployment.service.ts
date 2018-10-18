@@ -22,6 +22,7 @@ import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-ret
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { buildDeploymentStatusRollup, DeploymentStatusRollup } from './deployment-status-rollup';
 import { buildDeploymentSignerSummary, DeploymentSignerSummary } from './deployment-signer-summary';
+import { buildReleaseActivitySummary, ReleaseActivitySummary } from './release-activity-summary';
 import { readApprovalStatus, readFailureCategory } from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -213,6 +214,15 @@ export class DeploymentService {
     });
 
     return buildDeploymentSignerSummary(deployments);
+  }
+
+  async getReleaseActivitySummary(query: ListDeploymentsQuery = {}): Promise<ReleaseActivitySummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildReleaseActivitySummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

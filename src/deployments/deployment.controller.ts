@@ -104,6 +104,11 @@ export class DeploymentController {
     return this.deploymentService.getSignerSummary(normalizeListDeploymentsQuery(query));
   }
 
+  @Get('release-activity')
+  releaseActivity(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getReleaseActivitySummary(normalizeListDeploymentsQuery(query));
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

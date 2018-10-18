@@ -424,6 +424,44 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns release activity summary with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getReleaseActivitySummary: jest.fn().mockResolvedValue({
+        totalReleases: 2,
+        releasesWithFailures: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.releaseActivity({
+        environment: 'staging' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      totalReleases: 2,
+      releasesWithFailures: 1,
+    });
+    expect(deploymentService.getReleaseActivitySummary).toHaveBeenCalledWith({
+      environment: 'staging',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),
