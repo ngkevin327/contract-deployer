@@ -27,6 +27,7 @@ describe('DeploymentController', () => {
       requestedBy: 'release-operator',
       approvalStatus: ' Approved ' as any,
       failureCategory: ' RPC ' as any,
+      signerKeyId: ' alias/deployments-production-mainnet ' as any,
       includeFailures: 'true' as any,
       limit: '25' as any,
     });
@@ -35,6 +36,7 @@ describe('DeploymentController', () => {
       requestedBy: 'release-operator',
       approvalStatus: 'approved',
       failureCategory: 'rpc',
+      signerKeyId: 'alias/deployments-production-mainnet',
       includeFailures: true,
       limit: 25,
     });
@@ -172,6 +174,7 @@ describe('DeploymentController', () => {
         environment: 'staging' as any,
         approvalStatus: 'PENDING' as any,
         failureCategory: 'Nonce' as any,
+        signerKeyId: 'alias/deployments-staging-rinkeby' as any,
         includeFailures: 'false' as any,
         limit: '10' as any,
       }),
@@ -188,6 +191,7 @@ describe('DeploymentController', () => {
       environment: 'staging',
       approvalStatus: 'pending',
       failureCategory: 'nonce',
+      signerKeyId: 'alias/deployments-staging-rinkeby',
       includeFailures: false,
       limit: 10,
     });

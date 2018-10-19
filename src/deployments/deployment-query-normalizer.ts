@@ -11,6 +11,10 @@ export function normalizeListDeploymentsQuery(query: ListDeploymentsQuery): List
       typeof query.failureCategory === 'string'
         ? query.failureCategory.trim().toLowerCase()
         : query.failureCategory,
+    signerKeyId:
+      typeof query.signerKeyId === 'string'
+        ? query.signerKeyId.trim()
+        : query.signerKeyId,
     includeFailures:
       query.includeFailures === true ||
       String(query.includeFailures).toLowerCase() === 'true',

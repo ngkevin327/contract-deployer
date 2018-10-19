@@ -156,13 +156,17 @@ export class DeploymentService {
       ? filtered.filter((deployment) => readApprovalStatus(deployment) === query.approvalStatus)
       : filtered;
 
-    if (!query.failureCategory) {
-      return approvalFiltered;
+    const failureFiltered = query.failureCategory
+      ? approvalFiltered.filter(
+          (deployment) => readFailureCategory(deployment) === query.failureCategory,
+        )
+      : approvalFiltered;
+
+    if (!query.signerKeyId) {
+      return failureFiltered;
     }
 
-    return approvalFiltered.filter(
-      (deployment) => readFailureCategory(deployment) === query.failureCategory,
-    );
+    return failureFiltered.filter((deployment) => deployment.signerKeyId === query.signerKeyId);
   }
 
   async listSummaries(query: ListDeploymentsQuery = {}): Promise<DeploymentSummary[]> {

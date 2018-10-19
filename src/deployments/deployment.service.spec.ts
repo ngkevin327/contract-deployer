@@ -760,6 +760,97 @@ describe('DeploymentService', () => {
     ]);
   });
 
+  it('filters request listings by signer alias after metadata filters', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-signer-filter-1',
+        status: DeploymentStatus.Ready,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-19T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-signer-filter-2',
+        status: DeploymentStatus.Ready,
+        signerKeyId: 'alias/deployments-staging-rinkeby',
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-19T08:55:00-05:00'),
+      },
+      {
+        id: 'dep-signer-filter-3',
+        status: DeploymentStatus.Ready,
+        signerKeyId: null,
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-19T08:50:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'approved',
+        failureCategory: 'rpc',
+        signerKeyId: 'alias/deployments-production-mainnet',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-signer-filter-1',
+      }),
+    ]);
+  });
+
+  it('returns an empty signer-filtered list when no deployment used the alias', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-signer-filter-4',
+        status: DeploymentStatus.Ready,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-19T09:15:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        signerKeyId: 'alias/deployments-staging-rinkeby',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('keeps deployments with missing signer aliases out of signer-specific views', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-signer-filter-5',
+        status: DeploymentStatus.Ready,
+        signerKeyId: null,
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-19T09:25:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        signerKeyId: 'alias/deployments-production-mainnet',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([]);
+  });
+
   it('keeps healthy rows out of failure-category filters when failures are excluded', async () => {
     repository.find.mockResolvedValue([
       {
