@@ -808,6 +808,87 @@ describe('DeploymentService', () => {
     ]);
   });
 
+  it('filters request listings by operator action before signer filtering', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-action-filter-1',
+        status: DeploymentStatus.Failed,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+          failureOperatorAction: 'inspect-rpc',
+        },
+        createdAt: new Date('2018-10-19T15:00:00-05:00'),
+      },
+      {
+        id: 'dep-action-filter-2',
+        status: DeploymentStatus.Failed,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          approvalStatus: 'approved',
+          failureCategory: 'rpc',
+          failureOperatorAction: 'review-approval',
+        },
+        createdAt: new Date('2018-10-19T14:55:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        failureCategory: 'rpc',
+        failureOperatorAction: 'inspect-rpc',
+        signerKeyId: 'alias/deployments-production-mainnet',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-action-filter-1',
+      }),
+    ]);
+  });
+
+  it('returns an empty list when the operator action does not match', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-action-filter-3',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          failureCategory: 'approval',
+          failureOperatorAction: 'review-approval',
+        },
+        createdAt: new Date('2018-10-19T15:15:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        failureOperatorAction: 'inspect-rpc',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('ignores deployments with missing operator action metadata in action-specific filters', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-action-filter-4',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-19T15:20:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        failureOperatorAction: 'inspect-rpc',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([]);
+  });
+
   it('returns an empty signer-filtered list when no deployment used the alias', async () => {
     repository.find.mockResolvedValue([
       {

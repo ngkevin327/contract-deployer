@@ -23,7 +23,11 @@ import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { buildDeploymentStatusRollup, DeploymentStatusRollup } from './deployment-status-rollup';
 import { buildDeploymentSignerSummary, DeploymentSignerSummary } from './deployment-signer-summary';
 import { buildReleaseActivitySummary, ReleaseActivitySummary } from './release-activity-summary';
-import { readApprovalStatus, readFailureCategory } from './deployment-metadata';
+import {
+  readApprovalStatus,
+  readFailureCategory,
+  readFailureOperatorAction,
+} from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
@@ -162,11 +166,20 @@ export class DeploymentService {
         )
       : approvalFiltered;
 
+    const operatorActionFiltered = query.failureOperatorAction
+      ? failureFiltered.filter(
+          (deployment) =>
+            readFailureOperatorAction(deployment) === query.failureOperatorAction,
+        )
+      : failureFiltered;
+
     if (!query.signerKeyId) {
-      return failureFiltered;
+      return operatorActionFiltered;
     }
 
-    return failureFiltered.filter((deployment) => deployment.signerKeyId === query.signerKeyId);
+    return operatorActionFiltered.filter(
+      (deployment) => deployment.signerKeyId === query.signerKeyId,
+    );
   }
 
   async listSummaries(query: ListDeploymentsQuery = {}): Promise<DeploymentSummary[]> {
