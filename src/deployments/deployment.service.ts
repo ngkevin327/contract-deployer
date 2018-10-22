@@ -27,6 +27,7 @@ import {
   readApprovalStatus,
   readFailureCategory,
   readFailureOperatorAction,
+  readMetadataBoolean,
 } from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -160,11 +161,17 @@ export class DeploymentService {
       ? filtered.filter((deployment) => readApprovalStatus(deployment) === query.approvalStatus)
       : filtered;
 
-    const failureFiltered = query.failureCategory
+    const overrideFiltered = query.approvedWithOverride
       ? approvalFiltered.filter(
-          (deployment) => readFailureCategory(deployment) === query.failureCategory,
+          (deployment) => readMetadataBoolean(deployment, 'approvedWithOverride') === true,
         )
       : approvalFiltered;
+
+    const failureFiltered = query.failureCategory
+      ? overrideFiltered.filter(
+          (deployment) => readFailureCategory(deployment) === query.failureCategory,
+        )
+      : overrideFiltered;
 
     const operatorActionFiltered = query.failureOperatorAction
       ? failureFiltered.filter(

@@ -7,6 +7,9 @@ export function normalizeListDeploymentsQuery(query: ListDeploymentsQuery): List
       typeof query.approvalStatus === 'string'
         ? query.approvalStatus.trim().toLowerCase()
         : query.approvalStatus,
+    approvedWithOverride:
+      query.approvedWithOverride === true ||
+      String(query.approvedWithOverride).toLowerCase() === 'true',
     failureCategory:
       typeof query.failureCategory === 'string'
         ? query.failureCategory.trim().toLowerCase()

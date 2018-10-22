@@ -6,6 +6,7 @@ export interface ListDeploymentsQuery {
   environment?: DeploymentEnvironment;
   network?: TargetNetwork;
   approvalStatus?: string;
+  approvedWithOverride?: boolean;
   failureCategory?: string;
   failureOperatorAction?: string;
   signerKeyId?: string;

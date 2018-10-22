@@ -26,6 +26,7 @@ describe('DeploymentController', () => {
     await controller.list({
       requestedBy: 'release-operator',
       approvalStatus: ' Approved ' as any,
+      approvedWithOverride: 'true' as any,
       failureCategory: ' RPC ' as any,
       failureOperatorAction: ' Inspect-Rpc ' as any,
       signerKeyId: ' alias/deployments-production-mainnet ' as any,
@@ -36,6 +37,7 @@ describe('DeploymentController', () => {
     expect(deploymentService.listRequests).toHaveBeenCalledWith({
       requestedBy: 'release-operator',
       approvalStatus: 'approved',
+      approvedWithOverride: true,
       failureCategory: 'rpc',
       failureOperatorAction: 'inspect-rpc',
       signerKeyId: 'alias/deployments-production-mainnet',
@@ -175,6 +177,7 @@ describe('DeploymentController', () => {
       controller.listSummaries({
         environment: 'staging' as any,
         approvalStatus: 'PENDING' as any,
+        approvedWithOverride: 'false' as any,
         failureCategory: 'Nonce' as any,
         failureOperatorAction: 'Review-Nonce' as any,
         signerKeyId: 'alias/deployments-staging-rinkeby' as any,
@@ -193,6 +196,7 @@ describe('DeploymentController', () => {
     expect(deploymentService.listSummaries).toHaveBeenCalledWith({
       environment: 'staging',
       approvalStatus: 'pending',
+      approvedWithOverride: false,
       failureCategory: 'nonce',
       failureOperatorAction: 'review-nonce',
       signerKeyId: 'alias/deployments-staging-rinkeby',

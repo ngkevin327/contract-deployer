@@ -848,6 +848,110 @@ describe('DeploymentService', () => {
     ]);
   });
 
+  it('filters request listings to approvals that were granted with an override', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-override-filter-1',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: true,
+        },
+        createdAt: new Date('2018-10-22T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-override-filter-2',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: false,
+        },
+        createdAt: new Date('2018-10-22T08:55:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'approved',
+        approvedWithOverride: true,
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-override-filter-1',
+      }),
+    ]);
+  });
+
+  it('leaves non-override approvals visible when the override flag is omitted', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-override-filter-3',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: false,
+        },
+        createdAt: new Date('2018-10-22T09:10:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'approved',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-override-filter-3',
+      }),
+    ]);
+  });
+
+  it('returns an empty list when only non-override approvals match the rest of the filter set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-override-filter-4',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: false,
+          failureCategory: 'approval',
+        },
+        createdAt: new Date('2018-10-22T09:20:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvalStatus: 'approved',
+        approvedWithOverride: true,
+        failureCategory: 'approval',
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('keeps rows with missing override metadata out of override-specific filters', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-override-filter-5',
+        status: DeploymentStatus.Ready,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-10-22T09:25:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        approvedWithOverride: true,
+        includeFailures: true,
+      }),
+    ).resolves.toEqual([]);
+  });
+
   it('returns an empty list when the operator action does not match', async () => {
     repository.find.mockResolvedValue([
       {
