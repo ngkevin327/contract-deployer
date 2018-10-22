@@ -952,6 +952,50 @@ describe('DeploymentService', () => {
     ).resolves.toEqual([]);
   });
 
+  it('applies every in-memory metadata filter together through the shared list predicate', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-shared-filter-1',
+        status: DeploymentStatus.Failed,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: true,
+          failureCategory: 'rpc',
+          failureOperatorAction: 'inspect-rpc',
+        },
+        createdAt: new Date('2018-10-22T15:10:00-05:00'),
+      },
+      {
+        id: 'dep-shared-filter-2',
+        status: DeploymentStatus.Failed,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: false,
+          failureCategory: 'rpc',
+          failureOperatorAction: 'inspect-rpc',
+        },
+        createdAt: new Date('2018-10-22T15:05:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(
+      service.listRequests({
+        includeFailures: true,
+        approvalStatus: 'approved',
+        approvedWithOverride: true,
+        failureCategory: 'rpc',
+        failureOperatorAction: 'inspect-rpc',
+        signerKeyId: 'alias/deployments-production-mainnet',
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'dep-shared-filter-1',
+      }),
+    ]);
+  });
+
   it('returns an empty list when the operator action does not match', async () => {
     repository.find.mockResolvedValue([
       {

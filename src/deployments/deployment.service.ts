@@ -23,13 +23,8 @@ import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { buildDeploymentStatusRollup, DeploymentStatusRollup } from './deployment-status-rollup';
 import { buildDeploymentSignerSummary, DeploymentSignerSummary } from './deployment-signer-summary';
 import { buildReleaseActivitySummary, ReleaseActivitySummary } from './release-activity-summary';
-import {
-  readApprovalStatus,
-  readFailureCategory,
-  readFailureOperatorAction,
-  readMetadataBoolean,
-} from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
+import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
 import { GasPolicy } from './gas-policy';
 import { KmsSigner } from './kms-signer';
@@ -153,40 +148,7 @@ export class DeploymentService {
       take,
     });
 
-    const filtered = query.includeFailures
-      ? deployments
-      : deployments.filter((deployment) => deployment.status !== DeploymentStatus.Failed);
-
-    const approvalFiltered = query.approvalStatus
-      ? filtered.filter((deployment) => readApprovalStatus(deployment) === query.approvalStatus)
-      : filtered;
-
-    const overrideFiltered = query.approvedWithOverride
-      ? approvalFiltered.filter(
-          (deployment) => readMetadataBoolean(deployment, 'approvedWithOverride') === true,
-        )
-      : approvalFiltered;
-
-    const failureFiltered = query.failureCategory
-      ? overrideFiltered.filter(
-          (deployment) => readFailureCategory(deployment) === query.failureCategory,
-        )
-      : overrideFiltered;
-
-    const operatorActionFiltered = query.failureOperatorAction
-      ? failureFiltered.filter(
-          (deployment) =>
-            readFailureOperatorAction(deployment) === query.failureOperatorAction,
-        )
-      : failureFiltered;
-
-    if (!query.signerKeyId) {
-      return operatorActionFiltered;
-    }
-
-    return operatorActionFiltered.filter(
-      (deployment) => deployment.signerKeyId === query.signerKeyId,
-    );
+    return filterDeployments(deployments, query);
   }
 
   async listSummaries(query: ListDeploymentsQuery = {}): Promise<DeploymentSummary[]> {
