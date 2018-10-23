@@ -104,6 +104,11 @@ export class DeploymentController {
     return this.deploymentService.getSignerSummary(normalizeListDeploymentsQuery(query));
   }
 
+  @Get('digest-coverage')
+  digestCoverage(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getDigestCoverage(normalizeListDeploymentsQuery(query));
+  }
+
   @Get('release-activity')
   releaseActivity(@Query() query: ListDeploymentsQuery) {
     return this.deploymentService.getReleaseActivitySummary(normalizeListDeploymentsQuery(query));

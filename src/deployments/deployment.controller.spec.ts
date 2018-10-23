@@ -436,6 +436,46 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns digest coverage with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getDigestCoverage: jest.fn().mockResolvedValue({
+        totalSignedDeployments: 2,
+        withDigestFingerprint: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.digestCoverage({
+        environment: 'production' as any,
+        signerKeyId: 'alias/deployments-production-mainnet' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      totalSignedDeployments: 2,
+      withDigestFingerprint: 1,
+    });
+    expect(deploymentService.getDigestCoverage).toHaveBeenCalledWith({
+      environment: 'production',
+      signerKeyId: 'alias/deployments-production-mainnet',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns release activity summary with normalized filters', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

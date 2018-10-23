@@ -22,6 +22,7 @@ import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-ret
 import { DeploymentSummary, toDeploymentSummary } from './deployment-summary';
 import { buildDeploymentStatusRollup, DeploymentStatusRollup } from './deployment-status-rollup';
 import { buildDeploymentSignerSummary, DeploymentSignerSummary } from './deployment-signer-summary';
+import { buildDeploymentDigestCoverage, DeploymentDigestCoverage } from './deployment-digest-coverage';
 import { buildReleaseActivitySummary, ReleaseActivitySummary } from './release-activity-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
@@ -200,6 +201,15 @@ export class DeploymentService {
     });
 
     return buildDeploymentSignerSummary(deployments);
+  }
+
+  async getDigestCoverage(query: ListDeploymentsQuery = {}): Promise<DeploymentDigestCoverage> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildDeploymentDigestCoverage(deployments);
   }
 
   async getReleaseActivitySummary(query: ListDeploymentsQuery = {}): Promise<ReleaseActivitySummary> {

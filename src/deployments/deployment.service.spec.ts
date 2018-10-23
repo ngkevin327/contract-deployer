@@ -1505,6 +1505,61 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds digest coverage from signed deployments in the filtered set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-digest-coverage-1',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          digestFingerprint: 'abc123',
+        },
+        createdAt: new Date('2018-10-23T15:00:00-05:00'),
+      },
+      {
+        id: 'dep-digest-coverage-2',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {},
+        createdAt: new Date('2018-10-23T14:55:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getDigestCoverage()).resolves.toEqual(
+      expect.objectContaining({
+        totalSignedDeployments: 2,
+        withDigestFingerprint: 1,
+        withoutDigestFingerprint: 1,
+      }),
+    );
+  });
+
+  it('returns empty digest coverage when the filtered set has no signed rows', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-digest-coverage-3',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        signerKeyId: null,
+        metadata: null,
+        createdAt: new Date('2018-10-23T15:25:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getDigestCoverage()).resolves.toEqual({
+      totalSignedDeployments: 0,
+      withDigestFingerprint: 0,
+      withoutDigestFingerprint: 0,
+      byEnvironment: [],
+      bySigner: [],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {
