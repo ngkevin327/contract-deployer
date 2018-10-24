@@ -5,6 +5,7 @@ export interface ReleaseActivitySummary {
   totalReleases: number;
   releasesWithFailures: number;
   releasesAwaitingApproval: number;
+  releasesActiveOnMultipleNetworks: number;
   releases: Array<{
     releaseId: string;
     deploymentCount: number;
@@ -12,6 +13,9 @@ export interface ReleaseActivitySummary {
     failedDeployments: number;
     awaitingApproval: number;
     failureCategories: string[];
+    networks: string[];
+    environments: string[];
+    mostRecentUpdateAt: Date | null;
   }>;
 }
 
@@ -27,6 +31,9 @@ export function buildReleaseActivitySummary(
         failedDeployments: number;
         awaitingApproval: number;
         failureCategories: Record<string, boolean>;
+        networks: Record<string, boolean>;
+        environments: Record<string, boolean>;
+        mostRecentUpdateAt: Date | null;
       }
     >
   >((memo, deployment) => {
@@ -36,6 +43,9 @@ export function buildReleaseActivitySummary(
       failedDeployments: 0,
       awaitingApproval: 0,
       failureCategories: {},
+      networks: {},
+      environments: {},
+      mostRecentUpdateAt: null,
     };
 
     current.deploymentCount += 1;
@@ -70,6 +80,15 @@ export function buildReleaseActivitySummary(
       current.failureCategories[failureCategory] = true;
     }
 
+    current.networks[deployment.network] = true;
+    current.environments[deployment.environment] = true;
+
+    const candidateTimestamp = deployment.updatedAt || deployment.createdAt || null;
+
+    if (candidateTimestamp && (!current.mostRecentUpdateAt || candidateTimestamp > current.mostRecentUpdateAt)) {
+      current.mostRecentUpdateAt = candidateTimestamp;
+    }
+
     memo[deployment.releaseId] = current;
     return memo;
   }, {});
@@ -83,12 +102,16 @@ export function buildReleaseActivitySummary(
       failedDeployments: releaseBuckets[releaseId].failedDeployments,
       awaitingApproval: releaseBuckets[releaseId].awaitingApproval,
       failureCategories: Object.keys(releaseBuckets[releaseId].failureCategories).sort(),
+      networks: Object.keys(releaseBuckets[releaseId].networks).sort(),
+      environments: Object.keys(releaseBuckets[releaseId].environments).sort(),
+      mostRecentUpdateAt: releaseBuckets[releaseId].mostRecentUpdateAt,
     }));
 
   return {
     totalReleases: releases.length,
     releasesWithFailures: releases.filter((release) => release.failedDeployments > 0).length,
     releasesAwaitingApproval: releases.filter((release) => release.awaitingApproval > 0).length,
+    releasesActiveOnMultipleNetworks: releases.filter((release) => release.networks.length > 1).length,
     releases,
   };
 }
