@@ -296,6 +296,15 @@ so retry and lease behavior can be inspected across restarts.
 4. Use the regular summary list to find the exact deployment ids that match the rollup signal.
 5. Re-run the same rollup after intervention to confirm the failure mix actually changed.
 
+## Reporting workflow
+
+- `docs/reporting-workflows.md` ties the reporting endpoints together into one operator workflow.
+- start with aggregate endpoints before reading individual deployment summaries.
+- compare approval, failure, nonce, and environment views before assuming the service has one global bottleneck.
+- use signer and digest coverage endpoints when retry comparison or signer routing is part of the incident.
+- prefer re-running the same filtered report after an intervention instead of switching filter sets mid-incident.
+- keep the reporting filter set in handoff notes so later comparisons stay meaningful.
+
 ## Signing notes
 
 - KMS signing aliases should distinguish environment and network tier so testnet activity cannot silently share mainnet key routing
