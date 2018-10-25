@@ -114,6 +114,13 @@ export class DeploymentController {
     return this.deploymentService.getReleaseActivitySummary(normalizeListDeploymentsQuery(query));
   }
 
+  @Get('environment-activity')
+  environmentActivity(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getEnvironmentActivitySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
