@@ -121,6 +121,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('network-activity')
+  networkActivity(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getNetworkActivitySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

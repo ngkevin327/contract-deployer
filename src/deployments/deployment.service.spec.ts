@@ -1578,6 +1578,46 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds network activity summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-network-summary-1',
+        releaseId: 'rel-net-1',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        createdAt: new Date('2018-10-26T15:00:00-05:00'),
+      },
+      {
+        id: 'dep-network-summary-2',
+        releaseId: 'rel-net-2',
+        status: DeploymentStatus.Failed,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        metadata: {
+          failureCategory: 'rpc',
+        },
+        createdAt: new Date('2018-10-26T14:55:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getNetworkActivitySummary()).resolves.toEqual({
+      networks: [
+        expect.objectContaining({
+          network: TargetNetwork.Mainnet,
+          awaitingApproval: 1,
+        }),
+        expect.objectContaining({
+          network: TargetNetwork.Rinkeby,
+          failedDeployments: 1,
+        }),
+      ],
+    });
+  });
+
   it('returns empty digest coverage when the filtered set has no signed rows', async () => {
     repository.find.mockResolvedValue([
       {
