@@ -128,6 +128,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('requester-activity')
+  requesterActivity(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getRequesterActivitySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

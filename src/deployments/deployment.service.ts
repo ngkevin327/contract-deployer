@@ -25,6 +25,7 @@ import { buildDeploymentSignerSummary, DeploymentSignerSummary } from './deploym
 import { buildDeploymentDigestCoverage, DeploymentDigestCoverage } from './deployment-digest-coverage';
 import { buildEnvironmentActivitySummary, EnvironmentActivitySummary } from './environment-activity-summary';
 import { buildNetworkActivitySummary, NetworkActivitySummary } from './network-activity-summary';
+import { buildRequesterActivitySummary, RequesterActivitySummary } from './requester-activity-summary';
 import { buildReleaseActivitySummary, ReleaseActivitySummary } from './release-activity-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
@@ -241,6 +242,17 @@ export class DeploymentService {
     });
 
     return buildNetworkActivitySummary(deployments);
+  }
+
+  async getRequesterActivitySummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<RequesterActivitySummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildRequesterActivitySummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
