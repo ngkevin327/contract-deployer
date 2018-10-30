@@ -1658,6 +1658,64 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds approval wait summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-approval-wait-1',
+        releaseId: 'rel-approval-wait-1',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Pending,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        approvalRequestedAt: new Date('2018-10-30T09:40:00-05:00'),
+        approvalExpiresAt: new Date('2018-10-30T10:10:00-05:00'),
+        createdAt: new Date('2018-10-30T09:40:00-05:00'),
+      },
+      {
+        id: 'dep-approval-wait-2',
+        releaseId: 'rel-approval-wait-2',
+        requestedBy: 'growth-tools',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Pending,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        approvalRequestedAt: new Date('2018-10-30T09:15:00-05:00'),
+        approvalExpiresAt: new Date('2018-10-30T10:00:00-05:00'),
+        approvedAt: new Date('2018-10-30T09:30:00-05:00'),
+        createdAt: new Date('2018-10-30T09:15:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-10-30T10:00:00-05:00').getTime());
+
+    await expect(service.getApprovalWaitSummary()).resolves.toEqual({
+      totalRequests: 2,
+      pendingRequests: 1,
+      approvedRequests: 1,
+      expiredRequests: 0,
+      averageWaitMinutes: 18,
+      longestPendingWaitMinutes: 20,
+      buckets: [
+        expect.objectContaining({
+          bucket: 'approved-fast',
+          requestCount: 1,
+        }),
+        expect.objectContaining({
+          bucket: 'pending-aging',
+          requestCount: 1,
+        }),
+      ],
+    });
+
+    Date.now = realDateNow;
+  });
+
   it('returns empty digest coverage when the filtered set has no signed rows', async () => {
     repository.find.mockResolvedValue([
       {

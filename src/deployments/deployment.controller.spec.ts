@@ -360,6 +360,48 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns approval wait metrics with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getApprovalWaitSummary: jest.fn().mockResolvedValue({
+        totalRequests: 2,
+        pendingRequests: 1,
+        averageWaitMinutes: 17,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.approvalWait({
+        environment: 'production' as any,
+        approvalStatus: 'PENDING' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      totalRequests: 2,
+      pendingRequests: 1,
+      averageWaitMinutes: 17,
+    });
+    expect(deploymentService.getApprovalWaitSummary).toHaveBeenCalledWith({
+      environment: 'production',
+      approvalStatus: 'pending',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns nonce pressure with normalized filters', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

@@ -94,6 +94,11 @@ export class DeploymentController {
     return this.deploymentService.getApprovalOverview(normalizeListDeploymentsQuery(query));
   }
 
+  @Get('approval-wait')
+  approvalWait(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getApprovalWaitSummary(normalizeListDeploymentsQuery(query));
+  }
+
   @Get('nonce-pressure')
   noncePressure(@Query() query: ListDeploymentsQuery) {
     return this.deploymentService.getNoncePressure(normalizeListDeploymentsQuery(query));

@@ -16,6 +16,7 @@ import {
   buildDeploymentApprovalOverview,
   DeploymentApprovalOverview,
 } from './deployment-approval-overview';
+import { buildApprovalWaitSummary, ApprovalWaitSummary } from './approval-wait-summary';
 import { classifyDeploymentFailure } from './deployment-failure-classifier';
 import { buildDeploymentFailureRollup, DeploymentFailureRollup } from './deployment-failure-rollup';
 import { DeploymentRetryReview, toDeploymentRetryReview } from './deployment-retry-review';
@@ -186,6 +187,15 @@ export class DeploymentService {
     });
 
     return buildDeploymentApprovalOverview(deployments);
+  }
+
+  async getApprovalWaitSummary(query: ListDeploymentsQuery = {}): Promise<ApprovalWaitSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildApprovalWaitSummary(deployments);
   }
 
   async getNoncePressure(query: ListDeploymentsQuery = {}): Promise<DeploymentNoncePressure> {
