@@ -46,8 +46,26 @@ describe('buildApprovalWaitSummary', () => {
       pendingRequests: 1,
       approvedRequests: 1,
       expiredRequests: 1,
+      overdueRequests: 0,
+      requestsWithOverride: 0,
       averageWaitMinutes: 18,
       longestPendingWaitMinutes: 12,
+      byEnvironment: [
+        {
+          environment: 'production',
+          requestCount: 2,
+          pendingRequests: 1,
+          averageWaitMinutes: 16,
+          overdueRequests: 0,
+        },
+        {
+          environment: 'staging',
+          requestCount: 1,
+          pendingRequests: 0,
+          averageWaitMinutes: 22,
+          overdueRequests: 0,
+        },
+      ],
       buckets: [
         {
           bucket: 'approved-aging',
@@ -107,8 +125,19 @@ describe('buildApprovalWaitSummary', () => {
       pendingRequests: 2,
       approvedRequests: 0,
       expiredRequests: 0,
+      overdueRequests: 0,
+      requestsWithOverride: 0,
       averageWaitMinutes: 38,
       longestPendingWaitMinutes: 55,
+      byEnvironment: [
+        {
+          environment: 'staging',
+          requestCount: 2,
+          pendingRequests: 2,
+          averageWaitMinutes: 38,
+          overdueRequests: 0,
+        },
+      ],
       buckets: [
         {
           bucket: 'pending-aging',
@@ -134,9 +163,80 @@ describe('buildApprovalWaitSummary', () => {
       pendingRequests: 0,
       approvedRequests: 0,
       expiredRequests: 0,
+      overdueRequests: 0,
+      requestsWithOverride: 0,
       averageWaitMinutes: 0,
       longestPendingWaitMinutes: 0,
+      byEnvironment: [],
       buckets: [],
     });
+  });
+
+  it('marks overdue pending approvals and override approvals separately', () => {
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-10-30T12:00:00-05:00').getTime());
+
+    expect(
+      buildApprovalWaitSummary([
+        {
+          id: 'dep-20',
+          releaseId: 'rel-20',
+          environment: 'production',
+          approvalRequestedAt: new Date('2018-10-30T11:25:00-05:00'),
+          approvedAt: null,
+          approvalExpiresAt: new Date('2018-10-30T11:50:00-05:00'),
+          approvalOverrideReason: null,
+          metadata: {
+            approvalStatus: 'pending',
+          },
+        },
+        {
+          id: 'dep-21',
+          releaseId: 'rel-21',
+          environment: 'production',
+          approvalRequestedAt: new Date('2018-10-30T10:55:00-05:00'),
+          approvedAt: new Date('2018-10-30T11:05:00-05:00'),
+          approvalExpiresAt: new Date('2018-10-30T11:35:00-05:00'),
+          approvalOverrideReason: 'release manager approved after review channel outage',
+          metadata: {
+            approvalStatus: 'approved',
+          },
+        },
+      ] as any),
+    ).toEqual({
+      totalRequests: 2,
+      pendingRequests: 1,
+      approvedRequests: 1,
+      expiredRequests: 0,
+      overdueRequests: 1,
+      requestsWithOverride: 1,
+      averageWaitMinutes: 23,
+      longestPendingWaitMinutes: 35,
+      byEnvironment: [
+        {
+          environment: 'production',
+          requestCount: 2,
+          pendingRequests: 1,
+          averageWaitMinutes: 23,
+          overdueRequests: 1,
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'approved-fast',
+          requestCount: 1,
+          releaseIds: ['rel-21'],
+          environments: ['production'],
+        },
+        {
+          bucket: 'pending-aging',
+          requestCount: 1,
+          releaseIds: ['rel-20'],
+          environments: ['production'],
+        },
+      ],
+    });
+
+    Date.now = realDateNow;
   });
 });

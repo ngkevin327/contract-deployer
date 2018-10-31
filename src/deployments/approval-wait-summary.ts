@@ -6,8 +6,17 @@ export interface ApprovalWaitSummary {
   pendingRequests: number;
   approvedRequests: number;
   expiredRequests: number;
+  overdueRequests: number;
+  requestsWithOverride: number;
   averageWaitMinutes: number;
   longestPendingWaitMinutes: number;
+  byEnvironment: Array<{
+    environment: string;
+    requestCount: number;
+    pendingRequests: number;
+    averageWaitMinutes: number;
+    overdueRequests: number;
+  }>;
   buckets: Array<{
     bucket: string;
     requestCount: number;
@@ -28,6 +37,42 @@ export function buildApprovalWaitSummary(
     .filter((deployment) => readApprovalStatus(deployment) === 'pending')
     .map((deployment) => readWaitMinutes(deployment, now))
     .filter((value) => value !== null) as number[];
+  const environmentState = approvalDeployments.reduce<
+    Record<
+      string,
+      {
+        requestCount: number;
+        pendingRequests: number;
+        overdueRequests: number;
+        waitDurations: number[];
+      }
+    >
+  >((memo, deployment) => {
+    const current = memo[deployment.environment] || {
+      requestCount: 0,
+      pendingRequests: 0,
+      overdueRequests: 0,
+      waitDurations: [],
+    };
+    const waitMinutes = readWaitMinutes(deployment, now);
+
+    current.requestCount += 1;
+
+    if (waitMinutes !== null) {
+      current.waitDurations.push(waitMinutes);
+    }
+
+    if (readApprovalStatus(deployment) === 'pending') {
+      current.pendingRequests += 1;
+    }
+
+    if (isOverdue(deployment, now)) {
+      current.overdueRequests += 1;
+    }
+
+    memo[deployment.environment] = current;
+    return memo;
+  }, {});
   const bucketState = approvalDeployments.reduce<
     Record<
       string,
@@ -63,8 +108,21 @@ export function buildApprovalWaitSummary(
     expiredRequests: approvalDeployments.filter(
       (deployment) => readApprovalStatus(deployment) === 'expired',
     ).length,
+    overdueRequests: approvalDeployments.filter((deployment) => isOverdue(deployment, now)).length,
+    requestsWithOverride: approvalDeployments.filter(
+      (deployment) => typeof deployment.approvalOverrideReason === 'string',
+    ).length,
     averageWaitMinutes: average(waitDurations),
     longestPendingWaitMinutes: pendingDurations.length === 0 ? 0 : Math.max(...pendingDurations),
+    byEnvironment: Object.keys(environmentState)
+      .sort()
+      .map((environment) => ({
+        environment,
+        requestCount: environmentState[environment].requestCount,
+        pendingRequests: environmentState[environment].pendingRequests,
+        averageWaitMinutes: average(environmentState[environment].waitDurations),
+        overdueRequests: environmentState[environment].overdueRequests,
+      })),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
@@ -125,6 +183,14 @@ function classifyApprovalWaitBucket(
   }
 
   return 'pending-stale';
+}
+
+function isOverdue(deployment: DeploymentRequestEntity, now: number): boolean {
+  return Boolean(
+    deployment.approvalExpiresAt &&
+      readApprovalStatus(deployment) === 'pending' &&
+      deployment.approvalExpiresAt.getTime() < now,
+  );
 }
 
 function average(values: number[]): number {

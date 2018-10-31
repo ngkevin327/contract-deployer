@@ -1699,8 +1699,20 @@ describe('DeploymentService', () => {
       pendingRequests: 1,
       approvedRequests: 1,
       expiredRequests: 0,
+      overdueRequests: 0,
+      requestsWithOverride: 0,
       averageWaitMinutes: 18,
       longestPendingWaitMinutes: 20,
+      byEnvironment: [
+        expect.objectContaining({
+          environment: DeploymentEnvironment.Production,
+          pendingRequests: 1,
+        }),
+        expect.objectContaining({
+          environment: DeploymentEnvironment.Staging,
+          averageWaitMinutes: 15,
+        }),
+      ],
       buckets: [
         expect.objectContaining({
           bucket: 'approved-fast',
