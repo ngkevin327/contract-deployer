@@ -1758,6 +1758,19 @@ describe('DeploymentService', () => {
         },
         createdAt: new Date('2018-11-01T08:50:00-05:00'),
       },
+      {
+        id: 'dep-retry-pressure-3',
+        releaseId: 'rel-retry-pressure-3',
+        requestedBy: 'growth-tools',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Ready,
+        attemptCount: 2,
+        metadata: {
+          retryAttempt: 2,
+        },
+        createdAt: new Date('2018-11-01T08:45:00-05:00'),
+      },
     ] as DeploymentRequestEntity[]);
 
     await expect(service.getRetryPressureSummary()).resolves.toEqual({

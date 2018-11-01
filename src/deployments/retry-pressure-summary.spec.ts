@@ -33,6 +33,14 @@ describe('buildRetryPressureSummary', () => {
         },
         {
           id: 'dep-4',
+          status: 'pending',
+          attemptCount: 3,
+          metadata: {
+            retryAttempt: 3,
+          },
+        },
+        {
+          id: 'dep-5',
           status: 'ready',
           attemptCount: 0,
           metadata: {},
@@ -42,7 +50,7 @@ describe('buildRetryPressureSummary', () => {
       totalFailedDeployments: 3,
       retryableFailures: 2,
       exhaustedFailures: 1,
-      activeRetries: 2,
+      activeRetries: 1,
       averageAttempts: 2.7,
       byFailureCategory: [
         {
@@ -71,7 +79,7 @@ describe('buildRetryPressureSummary', () => {
           bucket: 'early',
           deploymentCount: 1,
           retryableFailures: 1,
-          activeRetries: 1,
+          activeRetries: 0,
         },
         {
           bucket: 'exhausted',
@@ -114,6 +122,53 @@ describe('buildRetryPressureSummary', () => {
           deploymentCount: 1,
           retryableFailures: 0,
           activeRetries: 0,
+        },
+      ],
+    });
+  });
+
+  it('does not count failed rows as active retries without an in-flight retry attempt', () => {
+    expect(
+      buildRetryPressureSummary([
+        {
+          id: 'dep-20',
+          status: 'failed',
+          attemptCount: 2,
+          metadata: {
+            failureCategory: 'rpc',
+            retryableFailure: true,
+          },
+        },
+        {
+          id: 'dep-21',
+          status: 'broadcasting',
+          attemptCount: 2,
+          metadata: {
+            retryAttempt: 2,
+          },
+        },
+      ] as any),
+    ).toEqual({
+      totalFailedDeployments: 1,
+      retryableFailures: 1,
+      exhaustedFailures: 0,
+      activeRetries: 1,
+      averageAttempts: 2,
+      byFailureCategory: [
+        {
+          failureCategory: 'rpc',
+          deploymentCount: 1,
+          retryableFailures: 1,
+          exhaustedFailures: 0,
+          averageAttempts: 2,
+        },
+      ],
+      attemptBuckets: [
+        {
+          bucket: 'aging',
+          deploymentCount: 1,
+          retryableFailures: 1,
+          activeRetries: 1,
         },
       ],
     });

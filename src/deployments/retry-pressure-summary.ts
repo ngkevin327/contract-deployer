@@ -1,4 +1,8 @@
-import { readFailureCategory, readRetryableFailure } from './deployment-metadata';
+import {
+  readFailureCategory,
+  readMetadataNumber,
+  readRetryableFailure,
+} from './deployment-metadata';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 
 export interface RetryPressureSummary {
@@ -26,6 +30,7 @@ export function buildRetryPressureSummary(
   deployments: DeploymentRequestEntity[],
 ): RetryPressureSummary {
   const failedDeployments = deployments.filter((deployment) => deployment.status === DeploymentStatus.Failed);
+  const activeRetryDeployments = deployments.filter((deployment) => isActiveRetryDeployment(deployment));
   const categoryState = failedDeployments.reduce<
     Record<
       string,
@@ -75,19 +80,27 @@ export function buildRetryPressureSummary(
       current.retryableFailures += 1;
     }
 
-    if (isActiveRetry(deployment)) {
-      current.activeRetries += 1;
-    }
-
     memo[bucket] = current;
     return memo;
   }, {});
+  activeRetryDeployments.forEach((deployment) => {
+    const retryAttempt = readRetryMetadataAttempt(deployment);
+    const bucket = classifyAttemptBucket(retryAttempt);
+    const current = attemptBuckets[bucket] || {
+      deploymentCount: 0,
+      retryableFailures: 0,
+      activeRetries: 0,
+    };
+
+    current.activeRetries += 1;
+    attemptBuckets[bucket] = current;
+  });
 
   return {
     totalFailedDeployments: failedDeployments.length,
     retryableFailures: failedDeployments.filter((deployment) => readRetryableFailure(deployment)).length,
     exhaustedFailures: failedDeployments.filter((deployment) => (deployment.attemptCount || 0) >= 4).length,
-    activeRetries: failedDeployments.filter((deployment) => isActiveRetry(deployment)).length,
+    activeRetries: activeRetryDeployments.length,
     averageAttempts: average(failedDeployments.map((deployment) => deployment.attemptCount || 0)),
     byFailureCategory: Object.keys(categoryState)
       .sort()
@@ -109,8 +122,21 @@ export function buildRetryPressureSummary(
   };
 }
 
-function isActiveRetry(deployment: DeploymentRequestEntity): boolean {
-  return Boolean(readRetryableFailure(deployment) && (deployment.attemptCount || 0) > 0 && (deployment.attemptCount || 0) < 4);
+function isActiveRetryDeployment(deployment: DeploymentRequestEntity): boolean {
+  return Boolean(
+    readRetryMetadataAttempt(deployment) > 0 &&
+      [
+        DeploymentStatus.Pending,
+        DeploymentStatus.Validating,
+        DeploymentStatus.Ready,
+        DeploymentStatus.Broadcasting,
+        DeploymentStatus.Confirming,
+      ].includes(deployment.status),
+  );
+}
+
+function readRetryMetadataAttempt(deployment: DeploymentRequestEntity): number {
+  return readMetadataNumber(deployment, 'retryAttempt') || 0;
 }
 
 function classifyAttemptBucket(attemptCount: number): string {
