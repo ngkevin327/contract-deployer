@@ -1728,6 +1728,67 @@ describe('DeploymentService', () => {
     Date.now = realDateNow;
   });
 
+  it('builds retry pressure summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-retry-pressure-1',
+        releaseId: 'rel-retry-pressure-1',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Failed,
+        attemptCount: 2,
+        metadata: {
+          failureCategory: 'rpc',
+          retryableFailure: true,
+        },
+        createdAt: new Date('2018-11-01T09:00:00-05:00'),
+      },
+      {
+        id: 'dep-retry-pressure-2',
+        releaseId: 'rel-retry-pressure-2',
+        requestedBy: 'growth-tools',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Failed,
+        attemptCount: 4,
+        metadata: {
+          failureCategory: 'approval',
+          retryableFailure: false,
+        },
+        createdAt: new Date('2018-11-01T08:50:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getRetryPressureSummary()).resolves.toEqual({
+      totalFailedDeployments: 2,
+      retryableFailures: 1,
+      exhaustedFailures: 1,
+      activeRetries: 1,
+      averageAttempts: 3,
+      byFailureCategory: [
+        expect.objectContaining({
+          failureCategory: 'approval',
+          exhaustedFailures: 1,
+        }),
+        expect.objectContaining({
+          failureCategory: 'rpc',
+          retryableFailures: 1,
+        }),
+      ],
+      attemptBuckets: [
+        expect.objectContaining({
+          bucket: 'aging',
+          deploymentCount: 1,
+        }),
+        expect.objectContaining({
+          bucket: 'exhausted',
+          deploymentCount: 1,
+        }),
+      ],
+    });
+  });
+
   it('returns empty digest coverage when the filtered set has no signed rows', async () => {
     repository.find.mockResolvedValue([
       {

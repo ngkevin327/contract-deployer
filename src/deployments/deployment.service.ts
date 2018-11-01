@@ -28,6 +28,7 @@ import { buildEnvironmentActivitySummary, EnvironmentActivitySummary } from './e
 import { buildNetworkActivitySummary, NetworkActivitySummary } from './network-activity-summary';
 import { buildRequesterActivitySummary, RequesterActivitySummary } from './requester-activity-summary';
 import { buildReleaseActivitySummary, ReleaseActivitySummary } from './release-activity-summary';
+import { buildRetryPressureSummary, RetryPressureSummary } from './retry-pressure-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -263,6 +264,15 @@ export class DeploymentService {
     });
 
     return buildRequesterActivitySummary(deployments);
+  }
+
+  async getRetryPressureSummary(query: ListDeploymentsQuery = {}): Promise<RetryPressureSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildRetryPressureSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

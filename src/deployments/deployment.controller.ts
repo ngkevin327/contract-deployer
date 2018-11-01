@@ -140,6 +140,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('retry-pressure')
+  retryPressure(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getRetryPressureSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
