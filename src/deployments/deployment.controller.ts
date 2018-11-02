@@ -147,6 +147,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('rollback-readiness')
+  rollbackReadiness(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getRollbackReadinessSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

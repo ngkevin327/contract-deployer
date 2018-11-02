@@ -736,6 +736,44 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns rollback readiness with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getRollbackReadinessSummary: jest.fn().mockResolvedValue({
+        deploymentsWithRollbackPlan: 2,
+        activeRollbackRisk: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.rollbackReadiness({
+        environment: 'staging' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      deploymentsWithRollbackPlan: 2,
+      activeRollbackRisk: 1,
+    });
+    expect(deploymentService.getRollbackReadinessSummary).toHaveBeenCalledWith({
+      environment: 'staging',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

@@ -28,6 +28,10 @@ import { buildEnvironmentActivitySummary, EnvironmentActivitySummary } from './e
 import { buildNetworkActivitySummary, NetworkActivitySummary } from './network-activity-summary';
 import { buildRequesterActivitySummary, RequesterActivitySummary } from './requester-activity-summary';
 import { buildReleaseActivitySummary, ReleaseActivitySummary } from './release-activity-summary';
+import {
+  buildRollbackReadinessSummary,
+  RollbackReadinessSummary,
+} from './rollback-readiness-summary';
 import { buildRetryPressureSummary, RetryPressureSummary } from './retry-pressure-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
@@ -273,6 +277,17 @@ export class DeploymentService {
     });
 
     return buildRetryPressureSummary(deployments);
+  }
+
+  async getRollbackReadinessSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<RollbackReadinessSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildRollbackReadinessSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

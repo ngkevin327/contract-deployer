@@ -1802,6 +1802,86 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds rollback readiness summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-rollback-readiness-1',
+        releaseId: 'rel-rollback-readiness-1',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Failed,
+        rollbackPlan: [
+          {
+            name: 'wait-for-chain-finality',
+            required: true,
+            details: {},
+          },
+          {
+            name: 'release-nonce-lease',
+            required: true,
+            details: {},
+          },
+        ],
+        createdAt: new Date('2018-11-02T10:00:00-05:00'),
+      },
+      {
+        id: 'dep-rollback-readiness-2',
+        releaseId: 'rel-rollback-readiness-2',
+        requestedBy: 'growth-tools',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Ready,
+        rollbackPlan: [
+          {
+            name: 'release-nonce-lease',
+            required: true,
+            details: {},
+          },
+          {
+            name: 'emit-rollback-audit',
+            required: true,
+            details: {},
+          },
+          {
+            name: 'reconcile-signer-session',
+            required: false,
+            details: {},
+          },
+        ],
+        createdAt: new Date('2018-11-02T09:45:00-05:00'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getRollbackReadinessSummary()).resolves.toEqual({
+      deploymentsWithRollbackPlan: 2,
+      activeRollbackRisk: 1,
+      plansRequiringChainFinalityWait: 1,
+      plansMissingSignerCleanup: 1,
+      averageRequiredSteps: 2,
+      byEnvironment: [
+        expect.objectContaining({
+          environment: DeploymentEnvironment.Production,
+          activeRollbackRisk: 1,
+        }),
+        expect.objectContaining({
+          environment: DeploymentEnvironment.Staging,
+          averageRequiredSteps: 2,
+        }),
+      ],
+      readinessBands: [
+        expect.objectContaining({
+          band: 'light',
+          deploymentCount: 1,
+        }),
+        expect.objectContaining({
+          band: 'watch',
+          deploymentCount: 1,
+        }),
+      ],
+    });
+  });
+
   it('returns empty digest coverage when the filtered set has no signed rows', async () => {
     repository.find.mockResolvedValue([
       {
