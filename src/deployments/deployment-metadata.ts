@@ -55,6 +55,33 @@ export function readMetadataNumber(
   return metadata[key] as number;
 }
 
+export function readMetadataDate(
+  deploymentOrMetadata: DeploymentRequestEntity | DeploymentMetadata,
+  key: string,
+): Date | null {
+  const metadata = readMetadata(deploymentOrMetadata);
+
+  if (!metadata) {
+    return null;
+  }
+
+  if (metadata[key] instanceof Date) {
+    return metadata[key] as Date;
+  }
+
+  if (typeof metadata[key] !== 'string') {
+    return null;
+  }
+
+  const parsed = new Date(metadata[key] as string);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return parsed;
+}
+
 export function readApprovalStatus(
   deploymentOrMetadata: DeploymentRequestEntity | DeploymentMetadata,
 ): string {
@@ -101,4 +128,22 @@ export function readPhase(
   deploymentOrMetadata: DeploymentRequestEntity | DeploymentMetadata,
 ): string | null {
   return readMetadataString(deploymentOrMetadata, 'phase');
+}
+
+export function readBroadcastedAt(
+  deploymentOrMetadata: DeploymentRequestEntity | DeploymentMetadata,
+): Date | null {
+  return readMetadataDate(deploymentOrMetadata, 'broadcastedAt');
+}
+
+export function readConfirmationStartedAt(
+  deploymentOrMetadata: DeploymentRequestEntity | DeploymentMetadata,
+): Date | null {
+  return readMetadataDate(deploymentOrMetadata, 'confirmationStartedAt');
+}
+
+export function readRetriedAt(
+  deploymentOrMetadata: DeploymentRequestEntity | DeploymentMetadata,
+): Date | null {
+  return readMetadataDate(deploymentOrMetadata, 'retriedAt');
 }

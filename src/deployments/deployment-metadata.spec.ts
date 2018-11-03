@@ -1,14 +1,18 @@
 import {
   readApprovalStatus,
+  readBroadcastedAt,
+  readConfirmationStartedAt,
   readDigestFingerprint,
   readFailureCategory,
   readFailureOperatorAction,
   readGasBudgetSource,
   readMetadataBoolean,
+  readMetadataDate,
   readMetadataNumber,
   readMetadataString,
   readPhase,
   readRequestedGasPrice,
+  readRetriedAt,
   readRetryableFailure,
 } from './deployment-metadata';
 
@@ -42,6 +46,14 @@ describe('deployment metadata readers', () => {
         'renewalCount',
       ),
     ).toBe(3);
+    expect(
+      readMetadataDate(
+        {
+          broadcastedAt: '2018-11-05T10:20:00.000Z',
+        },
+        'broadcastedAt',
+      ),
+    ).toEqual(new Date('2018-11-05T10:20:00.000Z'));
   });
 
   it('reads metadata fields from a deployment entity shape', () => {
@@ -72,6 +84,9 @@ describe('deployment metadata readers', () => {
     expect(readDigestFingerprint(undefined)).toBeNull();
     expect(readRetryableFailure(undefined)).toBeNull();
     expect(readPhase({ metadata: {} } as any)).toBeNull();
+    expect(readBroadcastedAt({ metadata: {} } as any)).toBeNull();
+    expect(readConfirmationStartedAt({ metadata: {} } as any)).toBeNull();
+    expect(readRetriedAt({ metadata: {} } as any)).toBeNull();
   });
 
   it('ignores mismatched metadata field types', () => {
@@ -99,5 +114,63 @@ describe('deployment metadata readers', () => {
         'renewalCount',
       ),
     ).toBeNull();
+    expect(
+      readMetadataDate(
+        {
+          broadcastedAt: 1536330000000,
+        },
+        'broadcastedAt',
+      ),
+    ).toBeNull();
+    expect(
+      readMetadataDate(
+        {
+          broadcastedAt: 'not-a-date',
+        },
+        'broadcastedAt',
+      ),
+    ).toBeNull();
+  });
+
+  it('reads timestamp helpers from a deployment entity shape', () => {
+    expect(
+      readBroadcastedAt({
+        metadata: {
+          broadcastedAt: '2018-11-05T10:20:00.000Z',
+        },
+      } as any),
+    ).toEqual(new Date('2018-11-05T10:20:00.000Z'));
+    expect(
+      readConfirmationStartedAt({
+        metadata: {
+          confirmationStartedAt: '2018-11-05T10:25:00.000Z',
+        },
+      } as any),
+    ).toEqual(new Date('2018-11-05T10:25:00.000Z'));
+    expect(
+      readRetriedAt({
+        metadata: {
+          retriedAt: '2018-11-05T10:30:00.000Z',
+        },
+      } as any),
+    ).toEqual(new Date('2018-11-05T10:30:00.000Z'));
+  });
+
+  it('accepts Date instances without reparsing', () => {
+    const broadcastedAt = new Date('2018-11-05T11:00:00.000Z');
+
+    expect(
+      readMetadataDate(
+        {
+          broadcastedAt,
+        },
+        'broadcastedAt',
+      ),
+    ).toBe(broadcastedAt);
+  });
+
+  it('returns null when metadata is absent while reading dates', () => {
+    expect(readMetadataDate(undefined, 'broadcastedAt')).toBeNull();
+    expect(readMetadataDate(null, 'broadcastedAt')).toBeNull();
   });
 });
