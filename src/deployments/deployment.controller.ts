@@ -154,6 +154,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('broadcast-latency')
+  broadcastLatency(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getBroadcastLatencySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

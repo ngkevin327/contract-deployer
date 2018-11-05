@@ -1882,6 +1882,58 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds broadcast latency summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-broadcast-latency-1',
+        releaseId: 'rel-broadcast-latency-1',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Broadcasting,
+        lastTransitionAt: new Date('2018-11-05T10:00:00.000Z'),
+        metadata: {
+          broadcastedAt: '2018-11-05T10:12:00.000Z',
+        },
+        createdAt: new Date('2018-11-05T10:00:00.000Z'),
+      },
+      {
+        id: 'dep-broadcast-latency-2',
+        releaseId: 'rel-broadcast-latency-2',
+        requestedBy: 'growth-tools',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Ready,
+        lastTransitionAt: new Date('2018-11-05T10:05:00.000Z'),
+        metadata: {},
+        createdAt: new Date('2018-11-05T10:05:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getBroadcastLatencySummary()).resolves.toEqual({
+      totalBroadcastedDeployments: 1,
+      averageQueueMinutes: 12,
+      slowBroadcasts: 0,
+      currentlyQueued: 1,
+      byEnvironment: [
+        expect.objectContaining({
+          environment: DeploymentEnvironment.Production,
+          averageQueueMinutes: 12,
+        }),
+      ],
+      buckets: [
+        expect.objectContaining({
+          bucket: 'queued',
+          deploymentCount: 1,
+        }),
+        expect.objectContaining({
+          bucket: 'steady',
+          deploymentCount: 1,
+        }),
+      ],
+    });
+  });
+
   it('returns empty digest coverage when the filtered set has no signed rows', async () => {
     repository.find.mockResolvedValue([
       {

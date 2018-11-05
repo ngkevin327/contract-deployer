@@ -33,6 +33,7 @@ import {
   RollbackReadinessSummary,
 } from './rollback-readiness-summary';
 import { buildRetryPressureSummary, RetryPressureSummary } from './retry-pressure-summary';
+import { buildBroadcastLatencySummary, BroadcastLatencySummary } from './broadcast-latency-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -288,6 +289,17 @@ export class DeploymentService {
     });
 
     return buildRollbackReadinessSummary(deployments);
+  }
+
+  async getBroadcastLatencySummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<BroadcastLatencySummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildBroadcastLatencySummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

@@ -774,6 +774,44 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns broadcast latency with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getBroadcastLatencySummary: jest.fn().mockResolvedValue({
+        totalBroadcastedDeployments: 2,
+        averageQueueMinutes: 12,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.broadcastLatency({
+        network: 'mainnet' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      totalBroadcastedDeployments: 2,
+      averageQueueMinutes: 12,
+    });
+    expect(deploymentService.getBroadcastLatencySummary).toHaveBeenCalledWith({
+      network: 'mainnet',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),
