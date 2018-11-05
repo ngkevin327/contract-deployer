@@ -4,13 +4,17 @@ import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.
 export interface BroadcastLatencySummary {
   totalBroadcastedDeployments: number;
   averageQueueMinutes: number;
+  fastBroadcasts: number;
   slowBroadcasts: number;
   currentlyQueued: number;
+  phaseMismatches: number;
   byEnvironment: Array<{
     environment: string;
     deploymentCount: number;
+    fastBroadcasts: number;
     averageQueueMinutes: number;
     slowBroadcasts: number;
+    phaseMismatches: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -28,14 +32,18 @@ export function buildBroadcastLatencySummary(
       string,
       {
         deploymentCount: number;
+        fastBroadcasts: number;
         slowBroadcasts: number;
+        phaseMismatches: number;
         queueMinutes: number[];
       }
     >
   >((memo, deployment) => {
     const current = memo[deployment.environment] || {
       deploymentCount: 0,
+      fastBroadcasts: 0,
       slowBroadcasts: 0,
+      phaseMismatches: 0,
       queueMinutes: [],
     };
     const queueMinutes = readQueueMinutes(deployment);
@@ -48,6 +56,14 @@ export function buildBroadcastLatencySummary(
 
     if (queueMinutes !== null && queueMinutes >= 20) {
       current.slowBroadcasts += 1;
+    }
+
+    if (queueMinutes !== null && queueMinutes <= 5) {
+      current.fastBroadcasts += 1;
+    }
+
+    if (hasPhaseMismatch(deployment)) {
+      current.phaseMismatches += 1;
     }
 
     memo[deployment.environment] = current;
@@ -75,18 +91,25 @@ export function buildBroadcastLatencySummary(
         .map((deployment) => readQueueMinutes(deployment))
         .filter((value) => value !== null) as number[],
     ),
+    fastBroadcasts: broadcastedDeployments.filter((deployment) => {
+      const queueMinutes = readQueueMinutes(deployment);
+      return queueMinutes !== null && queueMinutes <= 5;
+    }).length,
     slowBroadcasts: broadcastedDeployments.filter((deployment) => {
       const queueMinutes = readQueueMinutes(deployment);
       return queueMinutes !== null && queueMinutes >= 20;
     }).length,
     currentlyQueued: deployments.filter((deployment) => deployment.status === DeploymentStatus.Ready).length,
+    phaseMismatches: deployments.filter((deployment) => hasPhaseMismatch(deployment)).length,
     byEnvironment: Object.keys(environmentState)
       .sort()
       .map((environment) => ({
         environment,
         deploymentCount: environmentState[environment].deploymentCount,
+        fastBroadcasts: environmentState[environment].fastBroadcasts,
         averageQueueMinutes: average(environmentState[environment].queueMinutes),
         slowBroadcasts: environmentState[environment].slowBroadcasts,
+        phaseMismatches: environmentState[environment].phaseMismatches,
       })),
     buckets: Object.keys(bucketState)
       .sort()
@@ -121,6 +144,10 @@ function classifyBroadcastBucket(deployment: DeploymentRequestEntity): string {
     return 'queued';
   }
 
+  if (hasPhaseMismatch(deployment)) {
+    return 'stalled';
+  }
+
   if (queueMinutes === null) {
     return 'unknown';
   }
@@ -134,6 +161,13 @@ function classifyBroadcastBucket(deployment: DeploymentRequestEntity): string {
   }
 
   return 'slow';
+}
+
+function hasPhaseMismatch(deployment: DeploymentRequestEntity): boolean {
+  return Boolean(
+    (deployment.status === DeploymentStatus.Broadcasting && deployment.currentStep === 'await-confirmation')
+      || (deployment.status === DeploymentStatus.Confirming && deployment.currentStep === 'submitted-to-network'),
+  );
 }
 
 function average(values: number[]): number {

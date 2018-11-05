@@ -1913,11 +1913,14 @@ describe('DeploymentService', () => {
     await expect(service.getBroadcastLatencySummary()).resolves.toEqual({
       totalBroadcastedDeployments: 1,
       averageQueueMinutes: 12,
+      fastBroadcasts: 0,
       slowBroadcasts: 0,
       currentlyQueued: 1,
+      phaseMismatches: 0,
       byEnvironment: [
         expect.objectContaining({
           environment: DeploymentEnvironment.Production,
+          fastBroadcasts: 0,
           averageQueueMinutes: 12,
         }),
       ],
