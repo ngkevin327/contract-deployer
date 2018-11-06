@@ -161,6 +161,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('confirmation-latency')
+  confirmationLatency(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getConfirmationLatencySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

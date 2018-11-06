@@ -1937,6 +1937,61 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds confirmation latency summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-confirmation-latency-1',
+        releaseId: 'rel-confirmation-latency-1',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Succeeded,
+        metadata: {
+          confirmationStartedAt: '2018-11-06T10:00:00.000Z',
+          confirmedAt: '2018-11-06T10:06:00.000Z',
+          phase: 'confirmed',
+        },
+        createdAt: new Date('2018-11-06T10:00:00.000Z'),
+      },
+      {
+        id: 'dep-confirmation-latency-2',
+        releaseId: 'rel-confirmation-latency-2',
+        requestedBy: 'growth-tools',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Confirming,
+        metadata: {
+          confirmationStartedAt: '2018-11-06T10:12:00.000Z',
+          phase: 'confirming',
+        },
+        createdAt: new Date('2018-11-06T10:12:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getConfirmationLatencySummary()).resolves.toEqual({
+      totalConfirmedDeployments: 1,
+      inFlightConfirmations: 1,
+      averageConfirmationMinutes: 6,
+      delayedConfirmations: 0,
+      byNetwork: [
+        expect.objectContaining({
+          network: TargetNetwork.Mainnet,
+          averageConfirmationMinutes: 6,
+        }),
+      ],
+      buckets: [
+        expect.objectContaining({
+          bucket: 'fast',
+          deploymentCount: 1,
+        }),
+        expect.objectContaining({
+          bucket: 'in-flight',
+          deploymentCount: 1,
+        }),
+      ],
+    });
+  });
+
   it('returns empty digest coverage when the filtered set has no signed rows', async () => {
     repository.find.mockResolvedValue([
       {

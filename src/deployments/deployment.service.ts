@@ -34,6 +34,10 @@ import {
 } from './rollback-readiness-summary';
 import { buildRetryPressureSummary, RetryPressureSummary } from './retry-pressure-summary';
 import { buildBroadcastLatencySummary, BroadcastLatencySummary } from './broadcast-latency-summary';
+import {
+  buildConfirmationLatencySummary,
+  ConfirmationLatencySummary,
+} from './confirmation-latency-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -300,6 +304,17 @@ export class DeploymentService {
     });
 
     return buildBroadcastLatencySummary(deployments);
+  }
+
+  async getConfirmationLatencySummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<ConfirmationLatencySummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildConfirmationLatencySummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

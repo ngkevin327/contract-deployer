@@ -812,6 +812,44 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns confirmation latency with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listSummaries: jest.fn(),
+      getConfirmationLatencySummary: jest.fn().mockResolvedValue({
+        totalConfirmedDeployments: 2,
+        averageConfirmationMinutes: 9,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+    );
+
+    await expect(
+      controller.confirmationLatency({
+        environment: 'production' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      totalConfirmedDeployments: 2,
+      averageConfirmationMinutes: 9,
+    });
+    expect(deploymentService.getConfirmationLatencySummary).toHaveBeenCalledWith({
+      environment: 'production',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns the deployment health snapshot', async () => {
     const deploymentService = {
       createRequest: jest.fn(),
