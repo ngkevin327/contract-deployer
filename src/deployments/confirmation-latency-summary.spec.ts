@@ -2,6 +2,9 @@ import { buildConfirmationLatencySummary } from './confirmation-latency-summary'
 
 describe('buildConfirmationLatencySummary', () => {
   it('summarizes confirmation latency across networks', () => {
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-11-06T10:30:00.000Z').getTime());
+
     expect(
       buildConfirmationLatencySummary([
         {
@@ -31,6 +34,7 @@ describe('buildConfirmationLatencySummary', () => {
           environment: 'staging',
           network: 'rinkeby',
           status: 'confirming',
+          currentStep: 'await-confirmation',
           metadata: {
             confirmationStartedAt: '2018-11-06T10:10:00.000Z',
             phase: 'confirming',
@@ -42,6 +46,7 @@ describe('buildConfirmationLatencySummary', () => {
       inFlightConfirmations: 1,
       averageConfirmationMinutes: 11,
       delayedConfirmations: 1,
+      staleInFlightConfirmations: 1,
       byNetwork: [
         {
           network: 'mainnet',
@@ -49,6 +54,7 @@ describe('buildConfirmationLatencySummary', () => {
           averageConfirmationMinutes: 4,
           delayedConfirmations: 0,
           inFlightConfirmations: 0,
+          staleInFlightConfirmations: 0,
         },
         {
           network: 'rinkeby',
@@ -56,6 +62,7 @@ describe('buildConfirmationLatencySummary', () => {
           averageConfirmationMinutes: 18,
           delayedConfirmations: 1,
           inFlightConfirmations: 0,
+          staleInFlightConfirmations: 0,
         },
       ],
       buckets: [
@@ -72,13 +79,15 @@ describe('buildConfirmationLatencySummary', () => {
           phases: ['confirmed'],
         },
         {
-          bucket: 'in-flight',
+          bucket: 'stale-in-flight',
           deploymentCount: 1,
           environments: ['staging'],
           phases: ['confirming'],
         },
       ],
     });
+
+    Date.now = realDateNow;
   });
 
   it('treats missing confirmation timestamps as unknown', () => {
@@ -99,6 +108,7 @@ describe('buildConfirmationLatencySummary', () => {
       inFlightConfirmations: 0,
       averageConfirmationMinutes: 0,
       delayedConfirmations: 0,
+      staleInFlightConfirmations: 0,
       byNetwork: [],
       buckets: [
         {
@@ -117,8 +127,80 @@ describe('buildConfirmationLatencySummary', () => {
       inFlightConfirmations: 0,
       averageConfirmationMinutes: 0,
       delayedConfirmations: 0,
+      staleInFlightConfirmations: 0,
       byNetwork: [],
       buckets: [],
+    });
+  });
+
+  it('keeps short confirmation waits in the regular in-flight bucket', () => {
+    const realDateNow = Date.now;
+    Date.now = jest.fn(() => new Date('2018-11-06T10:16:00.000Z').getTime());
+
+    expect(
+      buildConfirmationLatencySummary([
+        {
+          id: 'dep-20',
+          environment: 'staging',
+          network: 'rinkeby',
+          status: 'confirming',
+          currentStep: 'await-confirmation',
+          metadata: {
+            confirmationStartedAt: '2018-11-06T10:10:00.000Z',
+            phase: 'confirming',
+          },
+        },
+      ] as any),
+    ).toEqual({
+      totalConfirmedDeployments: 0,
+      inFlightConfirmations: 1,
+      averageConfirmationMinutes: 0,
+      delayedConfirmations: 0,
+      staleInFlightConfirmations: 0,
+      byNetwork: [],
+      buckets: [
+        {
+          bucket: 'in-flight',
+          deploymentCount: 1,
+          environments: ['staging'],
+          phases: ['confirming'],
+        },
+      ],
+    });
+
+    Date.now = realDateNow;
+  });
+
+  it('marks submitted confirmations stale when the phase did not advance', () => {
+    expect(
+      buildConfirmationLatencySummary([
+        {
+          id: 'dep-21',
+          environment: 'production',
+          network: 'mainnet',
+          status: 'confirming',
+          currentStep: 'submitted-to-network',
+          metadata: {
+            confirmationStartedAt: '2018-11-06T10:20:00.000Z',
+            phase: 'confirming',
+          },
+        },
+      ] as any),
+    ).toEqual({
+      totalConfirmedDeployments: 0,
+      inFlightConfirmations: 1,
+      averageConfirmationMinutes: 0,
+      delayedConfirmations: 0,
+      staleInFlightConfirmations: 1,
+      byNetwork: [],
+      buckets: [
+        {
+          bucket: 'stale-in-flight',
+          deploymentCount: 1,
+          environments: ['production'],
+          phases: ['confirming'],
+        },
+      ],
     });
   });
 });

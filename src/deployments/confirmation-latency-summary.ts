@@ -6,12 +6,14 @@ export interface ConfirmationLatencySummary {
   inFlightConfirmations: number;
   averageConfirmationMinutes: number;
   delayedConfirmations: number;
+  staleInFlightConfirmations: number;
   byNetwork: Array<{
     network: string;
     deploymentCount: number;
     averageConfirmationMinutes: number;
     delayedConfirmations: number;
     inFlightConfirmations: number;
+    staleInFlightConfirmations: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -33,6 +35,7 @@ export function buildConfirmationLatencySummary(
         confirmationMinutes: number[];
         delayedConfirmations: number;
         inFlightConfirmations: number;
+        staleInFlightConfirmations: number;
       }
     >
   >((memo, deployment) => {
@@ -41,6 +44,7 @@ export function buildConfirmationLatencySummary(
       confirmationMinutes: [],
       delayedConfirmations: 0,
       inFlightConfirmations: 0,
+      staleInFlightConfirmations: 0,
     };
     const confirmationMinutes = readConfirmationMinutes(deployment);
 
@@ -56,6 +60,10 @@ export function buildConfirmationLatencySummary(
 
     if (deployment.status === DeploymentStatus.Confirming) {
       current.inFlightConfirmations += 1;
+
+      if (isStaleInFlightConfirmation(deployment)) {
+        current.staleInFlightConfirmations += 1;
+      }
     }
 
     memo[deployment.network] = current;
@@ -91,6 +99,9 @@ export function buildConfirmationLatencySummary(
       const confirmationMinutes = readConfirmationMinutes(deployment);
       return confirmationMinutes !== null && confirmationMinutes >= 15;
     }).length,
+    staleInFlightConfirmations: deployments.filter((deployment) =>
+      isStaleInFlightConfirmation(deployment),
+    ).length,
     byNetwork: Object.keys(networkState)
       .sort()
       .map((network) => ({
@@ -99,6 +110,7 @@ export function buildConfirmationLatencySummary(
         averageConfirmationMinutes: average(networkState[network].confirmationMinutes),
         delayedConfirmations: networkState[network].delayedConfirmations,
         inFlightConfirmations: networkState[network].inFlightConfirmations,
+        staleInFlightConfirmations: networkState[network].staleInFlightConfirmations,
       })),
     buckets: Object.keys(bucketState)
       .sort()
@@ -129,6 +141,10 @@ function readConfirmationMinutes(deployment: DeploymentRequestEntity): number | 
 }
 
 function classifyConfirmationBucket(deployment: DeploymentRequestEntity): string {
+  if (isStaleInFlightConfirmation(deployment)) {
+    return 'stale-in-flight';
+  }
+
   if (deployment.status === DeploymentStatus.Confirming) {
     return 'in-flight';
   }
@@ -148,6 +164,23 @@ function classifyConfirmationBucket(deployment: DeploymentRequestEntity): string
   }
 
   return 'delayed';
+}
+
+function isStaleInFlightConfirmation(deployment: DeploymentRequestEntity): boolean {
+  if (deployment.status !== DeploymentStatus.Confirming) {
+    return false;
+  }
+
+  const confirmationStartedAt = readConfirmationStartedAt(deployment);
+
+  if (!confirmationStartedAt) {
+    return false;
+  }
+
+  return (
+    Date.now() - confirmationStartedAt.getTime() >= 15 * 60000
+      || deployment.currentStep === 'submitted-to-network'
+  );
 }
 
 function average(values: number[]): number {

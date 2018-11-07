@@ -1973,6 +1973,7 @@ describe('DeploymentService', () => {
       inFlightConfirmations: 1,
       averageConfirmationMinutes: 6,
       delayedConfirmations: 0,
+      staleInFlightConfirmations: 0,
       byNetwork: [
         expect.objectContaining({
           network: TargetNetwork.Mainnet,
