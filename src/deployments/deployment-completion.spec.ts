@@ -62,4 +62,69 @@ describe('toDeploymentCompletion', () => {
       releaseId: 'rel-203',
     });
   });
+
+  it('does not mark active confirmations as completed when the phase advanced too early', () => {
+    expect(
+      toDeploymentCompletion({
+        id: 'dep-204',
+        releaseId: 'rel-204',
+        status: 'confirming',
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          phase: 'confirmed',
+          confirmationStartedAt: '2018-11-08T13:00:00.000Z',
+        },
+      } as any),
+    ).toEqual({
+      deploymentId: 'dep-204',
+      completedAt: null,
+      confirmedBlockNumber: null,
+      finalPhase: 'unknown',
+      signerKeyId: 'alias/deployments-production-mainnet',
+      releaseId: 'rel-204',
+    });
+  });
+
+  it('accepts successful completions when confirmation timing exists without a final timestamp', () => {
+    expect(
+      toDeploymentCompletion({
+        id: 'dep-205',
+        releaseId: 'rel-205',
+        status: 'succeeded',
+        signerKeyId: 'alias/deployments-staging-rinkeby',
+        metadata: {
+          confirmationStartedAt: '2018-11-08T13:05:00.000Z',
+        },
+      } as any),
+    ).toEqual({
+      deploymentId: 'dep-205',
+      completedAt: null,
+      confirmedBlockNumber: null,
+      finalPhase: 'confirmed',
+      signerKeyId: 'alias/deployments-staging-rinkeby',
+      releaseId: 'rel-205',
+    });
+  });
+
+  it('keeps failed deployments confirmed when the chain already reported confirmation', () => {
+    expect(
+      toDeploymentCompletion({
+        id: 'dep-206',
+        releaseId: 'rel-206',
+        status: 'failed',
+        signerKeyId: null,
+        metadata: {
+          phase: 'confirmed',
+          confirmedAt: '2018-11-08T13:20:00.000Z',
+        },
+      } as any),
+    ).toEqual({
+      deploymentId: 'dep-206',
+      completedAt: '2018-11-08T13:20:00.000Z',
+      confirmedBlockNumber: null,
+      finalPhase: 'confirmed',
+      signerKeyId: null,
+      releaseId: 'rel-206',
+    });
+  });
 });

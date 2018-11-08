@@ -125,4 +125,28 @@ describe('buildCompletionSignalSummary', () => {
       byRelease: [],
     });
   });
+
+  it('excludes active deployments whose phase metadata moved ahead of their final status', () => {
+    expect(
+      buildCompletionSignalSummary([
+        {
+          id: 'dep-30',
+          releaseId: 'rel-30',
+          status: 'confirming',
+          signerKeyId: 'alias/deployments-production-mainnet',
+          metadata: {
+            phase: 'confirmed',
+            confirmationStartedAt: '2018-11-08T14:00:00.000Z',
+          },
+        },
+      ] as any),
+    ).toEqual({
+      totalCompletions: 0,
+      confirmedCompletions: 0,
+      failedCompletions: 0,
+      completionsWithoutTimestamp: 0,
+      bySigner: [],
+      byRelease: [],
+    });
+  });
 });
