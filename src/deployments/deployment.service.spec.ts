@@ -1993,6 +1993,65 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('builds completion signal summary from the filtered deployment set', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-completion-signal-1',
+        releaseId: 'rel-completion-signal-1',
+        requestedBy: 'platform-release',
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        status: DeploymentStatus.Succeeded,
+        signerKeyId: 'alias/deployments-production-mainnet',
+        metadata: {
+          confirmedAt: '2018-11-07T10:20:00.000Z',
+          confirmedBlockNumber: 1200,
+          phase: 'confirmed',
+        },
+        createdAt: new Date('2018-11-07T10:20:00.000Z'),
+      },
+      {
+        id: 'dep-completion-signal-2',
+        releaseId: 'rel-completion-signal-2',
+        requestedBy: 'growth-tools',
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        status: DeploymentStatus.Failed,
+        signerKeyId: null,
+        metadata: {},
+        updatedAt: new Date('2018-11-07T10:10:00.000Z'),
+        createdAt: new Date('2018-11-07T10:10:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getCompletionSignalSummary()).resolves.toEqual({
+      totalCompletions: 2,
+      confirmedCompletions: 1,
+      failedCompletions: 1,
+      completionsWithoutTimestamp: 0,
+      bySigner: [
+        expect.objectContaining({
+          signerKeyId: 'alias/deployments-production-mainnet',
+          confirmedCompletions: 1,
+        }),
+        expect.objectContaining({
+          signerKeyId: 'unknown',
+          failedCompletions: 1,
+        }),
+      ],
+      byRelease: [
+        expect.objectContaining({
+          releaseId: 'rel-completion-signal-1',
+          finalPhases: ['confirmed'],
+        }),
+        expect.objectContaining({
+          releaseId: 'rel-completion-signal-2',
+          finalPhases: ['failed'],
+        }),
+      ],
+    });
+  });
+
   it('returns empty digest coverage when the filtered set has no signed rows', async () => {
     repository.find.mockResolvedValue([
       {

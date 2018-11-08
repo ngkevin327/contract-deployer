@@ -38,6 +38,10 @@ import {
   buildConfirmationLatencySummary,
   ConfirmationLatencySummary,
 } from './confirmation-latency-summary';
+import {
+  buildCompletionSignalSummary,
+  CompletionSignalSummary,
+} from './completion-signal-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -315,6 +319,17 @@ export class DeploymentService {
     });
 
     return buildConfirmationLatencySummary(deployments);
+  }
+
+  async getCompletionSignalSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<CompletionSignalSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildCompletionSignalSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

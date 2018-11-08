@@ -168,6 +168,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('completion-signals')
+  completionSignals(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getCompletionSignalSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
