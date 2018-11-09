@@ -1081,6 +1081,37 @@ describe('DeploymentController', () => {
     expect(staleDeploymentRecovery.listCandidates).toHaveBeenCalledWith(20);
   });
 
+  it('returns a recovery candidate summary with an optional limit', async () => {
+    const staleDeploymentRecovery = {
+      listCandidates: jest.fn(),
+      summarizeCandidates: jest.fn().mockResolvedValue({
+        totalCandidates: 2,
+        candidatesNeedingRecovery: 1,
+      }),
+    } as any;
+    const controller = new DeploymentController(
+      {
+        createRequest: jest.fn(),
+        getRequestById: jest.fn(),
+        getHealth: jest.fn(),
+        getNonceLease: jest.fn(),
+        listNonceLeases: jest.fn(),
+        listRequests: jest.fn(),
+        listSummaries: jest.fn(),
+        approveRequest: jest.fn(),
+      } as any,
+      { listRecent: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      staleDeploymentRecovery,
+    );
+
+    await expect(controller.recoveryCandidateSummary('15')).resolves.toEqual({
+      totalCandidates: 2,
+      candidatesNeedingRecovery: 1,
+    });
+    expect(staleDeploymentRecovery.summarizeCandidates).toHaveBeenCalledWith(15);
+  });
+
   it('returns the approval queue with a normalized limit', async () => {
     const deploymentService = {
       createRequest: jest.fn(),

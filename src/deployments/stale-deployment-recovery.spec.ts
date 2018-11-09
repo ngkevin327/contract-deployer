@@ -287,4 +287,68 @@ describe('StaleDeploymentRecovery', () => {
       }),
     ]);
   });
+
+  it('summarizes candidate severity after listing active deployments', async () => {
+    const deploymentService = {
+      getRequestById: jest.fn(),
+      listRequests: jest.fn().mockResolvedValue([
+        {
+          id: 'dep-96',
+          status: DeploymentStatus.Broadcasting,
+          currentStep: 'submitted-to-network',
+        },
+        {
+          id: 'dep-97',
+          status: DeploymentStatus.Ready,
+          currentStep: 'await-broadcast',
+        },
+      ]),
+    };
+    const coordinator = {
+      readBroadcastHeartbeat: jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(Date.now() - 1000),
+      snapshot: jest
+        .fn()
+        .mockResolvedValueOnce({ phase: 'broadcasting', broadcastedAt: Date.now() - 400000 })
+        .mockResolvedValueOnce({ phase: 'ready' }),
+      releaseBroadcastWindow: jest.fn(),
+    };
+    const recovery = new StaleDeploymentRecovery(
+      deploymentService as any,
+      {
+        failDeployment: jest.fn(),
+      } as any,
+      coordinator as any,
+      configService as any,
+    );
+
+    await expect(recovery.summarizeCandidates(10)).resolves.toEqual({
+      totalCandidates: 2,
+      candidatesNeedingRecovery: 1,
+      criticalCandidates: 1,
+      snapshotDrivenCandidates: 1,
+      bySeverity: [
+        expect.objectContaining({
+          severity: 'critical',
+          candidateCount: 1,
+        }),
+        expect.objectContaining({
+          severity: 'healthy',
+          candidateCount: 1,
+        }),
+      ],
+      byStatus: [
+        expect.objectContaining({
+          status: DeploymentStatus.Broadcasting,
+          candidatesNeedingRecovery: 1,
+        }),
+        expect.objectContaining({
+          status: DeploymentStatus.Ready,
+          candidatesNeedingRecovery: 0,
+        }),
+      ],
+    });
+  });
 });

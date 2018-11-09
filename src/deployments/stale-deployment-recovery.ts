@@ -4,6 +4,10 @@ import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { DeploymentService } from './deployment.service';
 import { RecoveryCandidate, toRecoveryCandidate } from './recovery-candidate';
+import {
+  buildRecoveryCandidateSummary,
+  RecoveryCandidateSummary,
+} from './recovery-candidate-summary';
 import { RedisDeploymentCoordinator } from './redis-deployment-coordinator';
 
 interface RecoveryWindow {
@@ -101,6 +105,12 @@ export class StaleDeploymentRecovery {
     }
 
     return candidates;
+  }
+
+  async summarizeCandidates(limit = 25): Promise<RecoveryCandidateSummary> {
+    const candidates = await this.listCandidates(limit);
+
+    return buildRecoveryCandidateSummary(candidates);
   }
 
   private getRecoveryWindow(

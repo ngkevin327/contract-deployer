@@ -84,6 +84,11 @@ export class DeploymentController {
     return this.staleDeploymentRecovery.listCandidates(limit ? Number(limit) : undefined);
   }
 
+  @Get('recovery-candidate-summary')
+  recoveryCandidateSummary(@Query('limit') limit?: string) {
+    return this.staleDeploymentRecovery.summarizeCandidates(limit ? Number(limit) : undefined);
+  }
+
   @Get('approval-queue')
   approvalQueue(@Query('limit') limit?: string) {
     return this.deploymentService.listApprovalQueue(limit ? Number(limit) : undefined);
