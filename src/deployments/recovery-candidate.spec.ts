@@ -23,6 +23,7 @@ describe('toRecoveryCandidate', () => {
         shouldRecover: false,
         severity: 'healthy',
         signalSource: 'heartbeat',
+        urgency: 'monitor',
       }),
     );
   });
@@ -47,6 +48,7 @@ describe('toRecoveryCandidate', () => {
         shouldRecover: true,
         severity: 'warning',
         signalSource: 'heartbeat',
+        urgency: 'recover-now',
       }),
     );
   });
@@ -69,6 +71,7 @@ describe('toRecoveryCandidate', () => {
         shouldRecover: true,
         severity: 'critical',
         signalSource: 'none',
+        urgency: 'recover-now',
       }),
     );
   });
@@ -92,6 +95,7 @@ describe('toRecoveryCandidate', () => {
       expect.objectContaining({
         shouldRecover: true,
         severity: 'critical',
+        urgency: 'recover-now',
       }),
     );
   });
@@ -118,6 +122,7 @@ describe('toRecoveryCandidate', () => {
         severity: 'healthy',
         signalSource: 'snapshot',
         reason: 'snapshot activity still fresh',
+        urgency: 'monitor',
       }),
     );
   });
@@ -144,6 +149,31 @@ describe('toRecoveryCandidate', () => {
         severity: 'warning',
         signalSource: 'snapshot',
         reason: 'snapshot activity exceeded 1000ms',
+        urgency: 'recover-soon',
+      }),
+    );
+  });
+
+  it('keeps ready candidates as recover-soon when they only just crossed the threshold', () => {
+    const candidate = toRecoveryCandidate(
+      {
+        id: 'dep-7',
+        status: DeploymentStatus.Ready,
+        currentStep: 'await-broadcast',
+      } as any,
+      1000,
+      {
+        phase: 'ready',
+      },
+      1000,
+      2200,
+    );
+
+    expect(candidate).toEqual(
+      expect.objectContaining({
+        shouldRecover: true,
+        severity: 'warning',
+        urgency: 'recover-soon',
       }),
     );
   });

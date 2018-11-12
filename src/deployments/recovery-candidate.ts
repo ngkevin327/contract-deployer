@@ -12,6 +12,7 @@ export interface RecoveryCandidate {
   signalSource: 'heartbeat' | 'snapshot' | 'none';
   shouldRecover: boolean;
   severity: 'healthy' | 'warning' | 'critical';
+  urgency: 'monitor' | 'recover-soon' | 'recover-now';
   reason: string;
 }
 
@@ -38,6 +39,14 @@ export function toRecoveryCandidate(
     : activityLagMs === null || activityLagMs >= (thresholdMs * 2)
       ? 'critical'
       : 'warning';
+  const urgency = buildUrgency(
+    deployment.status,
+    signalSource,
+    shouldRecover,
+    severity,
+    activityLagMs,
+    thresholdMs,
+  );
 
   return {
     deploymentId: deployment.id,
@@ -50,6 +59,7 @@ export function toRecoveryCandidate(
     signalSource,
     shouldRecover,
     severity,
+    urgency,
     reason: buildCandidateReason(signalSource, shouldRecover, thresholdMs),
   };
 }
@@ -110,4 +120,31 @@ function buildCandidateReason(
   }
 
   return `no heartbeat or snapshot activity within ${thresholdMs}ms`;
+}
+
+function buildUrgency(
+  status: string,
+  signalSource: RecoveryCandidate['signalSource'],
+  shouldRecover: boolean,
+  severity: RecoveryCandidate['severity'],
+  activityLagMs: number | null,
+  thresholdMs: number,
+): RecoveryCandidate['urgency'] {
+  if (!shouldRecover) {
+    return 'monitor';
+  }
+
+  if (severity === 'critical') {
+    return 'recover-now';
+  }
+
+  if (status === 'broadcasting' || signalSource === 'none') {
+    return 'recover-now';
+  }
+
+  if (activityLagMs !== null && activityLagMs >= thresholdMs * 1.5) {
+    return 'recover-now';
+  }
+
+  return 'recover-soon';
 }

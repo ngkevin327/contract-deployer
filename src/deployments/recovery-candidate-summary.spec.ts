@@ -15,6 +15,7 @@ describe('buildRecoveryCandidateSummary', () => {
           signalSource: 'heartbeat',
           shouldRecover: true,
           severity: 'warning',
+          urgency: 'recover-soon',
           reason: 'heartbeat exceeded 90000ms',
         },
         {
@@ -28,6 +29,7 @@ describe('buildRecoveryCandidateSummary', () => {
           signalSource: 'snapshot',
           shouldRecover: true,
           severity: 'critical',
+          urgency: 'recover-now',
           reason: 'snapshot activity exceeded 180000ms',
         },
         {
@@ -41,6 +43,7 @@ describe('buildRecoveryCandidateSummary', () => {
           signalSource: 'heartbeat',
           shouldRecover: false,
           severity: 'healthy',
+          urgency: 'monitor',
           reason: 'heartbeat still fresh',
         },
       ]),
@@ -49,6 +52,7 @@ describe('buildRecoveryCandidateSummary', () => {
       candidatesNeedingRecovery: 2,
       criticalCandidates: 1,
       snapshotDrivenCandidates: 1,
+      immediateRecoveryCandidates: 1,
       bySeverity: [
         {
           severity: 'critical',
@@ -64,6 +68,23 @@ describe('buildRecoveryCandidateSummary', () => {
           severity: 'warning',
           candidateCount: 1,
           signalSources: ['heartbeat'],
+        },
+      ],
+      byUrgency: [
+        {
+          urgency: 'monitor',
+          candidateCount: 1,
+          statuses: ['ready'],
+        },
+        {
+          urgency: 'recover-now',
+          candidateCount: 1,
+          statuses: ['broadcasting'],
+        },
+        {
+          urgency: 'recover-soon',
+          candidateCount: 1,
+          statuses: ['ready'],
         },
       ],
       byStatus: [
@@ -89,7 +110,9 @@ describe('buildRecoveryCandidateSummary', () => {
       candidatesNeedingRecovery: 0,
       criticalCandidates: 0,
       snapshotDrivenCandidates: 0,
+      immediateRecoveryCandidates: 0,
       bySeverity: [],
+      byUrgency: [],
       byStatus: [],
     });
   });
@@ -108,6 +131,7 @@ describe('buildRecoveryCandidateSummary', () => {
           signalSource: 'none',
           shouldRecover: true,
           severity: 'critical',
+          urgency: 'recover-now',
           reason: 'no heartbeat or snapshot activity within 60000ms',
         },
       ]),
@@ -116,11 +140,19 @@ describe('buildRecoveryCandidateSummary', () => {
       candidatesNeedingRecovery: 1,
       criticalCandidates: 1,
       snapshotDrivenCandidates: 0,
+      immediateRecoveryCandidates: 1,
       bySeverity: [
         {
           severity: 'critical',
           candidateCount: 1,
           signalSources: ['none'],
+        },
+      ],
+      byUrgency: [
+        {
+          urgency: 'recover-now',
+          candidateCount: 1,
+          statuses: ['validating'],
         },
       ],
       byStatus: [

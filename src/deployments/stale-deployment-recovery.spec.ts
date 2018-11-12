@@ -329,6 +329,7 @@ describe('StaleDeploymentRecovery', () => {
       candidatesNeedingRecovery: 1,
       criticalCandidates: 1,
       snapshotDrivenCandidates: 1,
+      immediateRecoveryCandidates: 1,
       bySeverity: [
         expect.objectContaining({
           severity: 'critical',
@@ -337,6 +338,14 @@ describe('StaleDeploymentRecovery', () => {
         expect.objectContaining({
           severity: 'healthy',
           candidateCount: 1,
+        }),
+      ],
+      byUrgency: [
+        expect.objectContaining({
+          urgency: 'monitor',
+        }),
+        expect.objectContaining({
+          urgency: 'recover-now',
         }),
       ],
       byStatus: [
