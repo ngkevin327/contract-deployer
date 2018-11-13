@@ -90,6 +90,65 @@ without opening the full deployment record, raw audit payloads, or Redis state f
 - if the rollup changed only because the filter changed, treat that as an investigation artifact rather than as real recovery progress.
 - compare the rollup against the deployment summary list whenever counts feel surprising; the list is still the source of truth for individual requests.
 
+## Approval expiry endpoint
+
+- `GET /deployments/approval-expiry` summarizes how much pending work is at risk of falling out of its approval window.
+- the endpoint uses the same list filters as the main deployment list and always includes failed rows so approval drift is not hidden after a late transition.
+- `pendingApprovals` counts requests still in `pending` with `approvalStatus=pending`.
+- `expiredApprovals` counts either explicit `approvalStatus=expired` metadata or requests whose `approvalExpiresAt` is already behind the summary clock.
+- `expiringWithinThirtyMinutes` is the handoff indicator for release managers; it should trigger coordination before an engineer retries or re-prepares anything.
+- `approvedAfterExpiry` highlights exceptions where an approval arrived after the nominal expiry window and deserves a follow-up on policy or tooling.
+- `missingExpiryWindows` is a configuration quality signal; it should stay at zero for environments that require approvals.
+
+## Approval expiry drill
+
+1. Pull `GET /deployments/approval-expiry?environment=production` before the release handoff window.
+2. If `expiringWithinThirtyMinutes` is elevated, compare the result against `/deployments/approval-queue` to find the oldest blockers.
+3. If `expiredApprovals` jumps while the queue is flat, inspect approval policy defaults before retrying requests.
+4. If `approvedAfterExpiry` is non-zero, review whether operators are bypassing the intended approval window.
+5. Treat `missingExpiryWindows` as a policy bug, not as an operator-actionable incident.
+
+## Example approval expiry response
+
+```json
+{
+  "totalTrackedDeployments": 4,
+  "pendingApprovals": 2,
+  "expiredApprovals": 1,
+  "expiringWithinThirtyMinutes": 1,
+  "approvedAfterExpiry": 1,
+  "missingExpiryWindows": 0,
+  "byEnvironment": [
+    {
+      "environment": "production",
+      "pendingApprovals": 2,
+      "expiredApprovals": 1,
+      "expiringSoon": 1,
+      "approvedAfterExpiry": 1
+    }
+  ],
+  "windows": [
+    {
+      "window": "expired",
+      "deploymentCount": 1,
+      "statuses": ["pending"]
+    },
+    {
+      "window": "expiring-soon",
+      "deploymentCount": 1,
+      "statuses": ["pending"]
+    }
+  ]
+}
+```
+
+## Approval expiry interpretation
+
+- rising `pendingApprovals` with flat `approval-queue` data usually means teams are creating work faster than approvers are clearing it.
+- `approvedAfterExpiry` should remain rare; frequent late approvals suggest operators are relying on tribal knowledge instead of system policy.
+- if `expiredApprovals` clusters in one environment, verify that environment policy has a realistic approval window before blaming release coordination.
+- `missing-expiry` windows are a data-quality problem and should be corrected before the next high-risk release.
+
 ## Typical interpretations
 
 - `failureCategory: rpc` plus `failureOperatorAction: inspect-rpc` usually means chain or provider turbulence, not a malformed request.

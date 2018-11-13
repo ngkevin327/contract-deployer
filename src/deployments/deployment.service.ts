@@ -42,6 +42,10 @@ import {
   buildCompletionSignalSummary,
   CompletionSignalSummary,
 } from './completion-signal-summary';
+import {
+  ApprovalExpirySummary,
+  buildApprovalExpirySummary,
+} from './approval-expiry-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -330,6 +334,15 @@ export class DeploymentService {
     });
 
     return buildCompletionSignalSummary(deployments);
+  }
+
+  async getApprovalExpirySummary(query: ListDeploymentsQuery = {}): Promise<ApprovalExpirySummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildApprovalExpirySummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

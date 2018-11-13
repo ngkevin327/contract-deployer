@@ -89,3 +89,25 @@ incident review, release handoff, and day-to-day queue inspection.
 - did the response path distinguish approval backlog from worker congestion?
 - did the team identify whether the problem followed a release, a network, an environment, or a signer?
 - did the team re-run the same aggregate after intervention to confirm the situation changed?
+# Reporting Workflows
+
+## Approval window triage
+
+- Start with `GET /deployments/approval-expiry` when release coordinators report that pending work is aging out.
+- Filter by `environment` first so staging churn does not hide production risk.
+- Use `windows` to separate actively expiring work from historical late approvals.
+- If `missingExpiryWindows` is non-zero, fix the environment policy before reviewing individual requests.
+
+## Suggested operator sequence
+
+1. Pull the approval expiry summary for the affected environment.
+2. Compare `pendingApprovals` against `approval-queue` to confirm whether the bottleneck is approval capacity or request volume.
+3. Sort affected deployment IDs by `approvalRequestedAt` in the full request list before chasing retries.
+4. If `approvedAfterExpiry` appears, capture those requests for post-incident review instead of silently reusing the exception.
+5. After approvals clear, verify the same request set in `summary-rollup` to confirm the queue actually drained.
+
+## Coordination notes
+
+- Approval expiry data is meant for release managers and on-call engineers, not for end-user reporting.
+- Treat the summary as a decision aid for coordination; the underlying deployment list remains the source of truth for exact timestamps.
+- When incident updates mention "approvals are backing up," include both the environment and the `expiringWithinThirtyMinutes` count so responders know how urgent the queue is.

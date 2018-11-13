@@ -180,6 +180,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('approval-expiry')
+  approvalExpiry(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getApprovalExpirySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
