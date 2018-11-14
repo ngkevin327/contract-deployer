@@ -7,13 +7,16 @@ export interface ApprovalExpirySummary {
   expiredApprovals: number;
   expiringWithinThirtyMinutes: number;
   approvedAfterExpiry: number;
+  overrideApprovedAfterExpiry: number;
   missingExpiryWindows: number;
+  oldestPendingMinutes: number;
   byEnvironment: Array<{
     environment: string;
     pendingApprovals: number;
     expiredApprovals: number;
     expiringSoon: number;
     approvedAfterExpiry: number;
+    oldestPendingMinutes: number;
   }>;
   windows: Array<{
     window: string;
@@ -35,6 +38,7 @@ export function buildApprovalExpirySummary(
         expiredApprovals: number;
         expiringSoon: number;
         approvedAfterExpiry: number;
+        oldestPendingMinutes: number;
       }
     >
   >((memo, deployment) => {
@@ -43,10 +47,15 @@ export function buildApprovalExpirySummary(
       expiredApprovals: 0,
       expiringSoon: 0,
       approvedAfterExpiry: 0,
+      oldestPendingMinutes: 0,
     };
 
     if (isPendingApproval(deployment)) {
       current.pendingApprovals += 1;
+      current.oldestPendingMinutes = Math.max(
+        current.oldestPendingMinutes,
+        readPendingMinutes(deployment, now),
+      );
     }
 
     if (isExpiredApproval(deployment, now)) {
@@ -85,7 +94,15 @@ export function buildApprovalExpirySummary(
     expiredApprovals: trackedDeployments.filter((deployment) => isExpiredApproval(deployment, now)).length,
     expiringWithinThirtyMinutes: trackedDeployments.filter((deployment) => isExpiringSoon(deployment, now)).length,
     approvedAfterExpiry: trackedDeployments.filter((deployment) => wasApprovedAfterExpiry(deployment)).length,
+    overrideApprovedAfterExpiry: trackedDeployments.filter((deployment) => wasOverrideApprovedAfterExpiry(deployment)).length,
     missingExpiryWindows: trackedDeployments.filter((deployment) => !deployment.approvalExpiresAt).length,
+    oldestPendingMinutes: trackedDeployments.reduce((oldest, deployment) => {
+      if (!isPendingApproval(deployment)) {
+        return oldest;
+      }
+
+      return Math.max(oldest, readPendingMinutes(deployment, now));
+    }, 0),
     byEnvironment: Object.keys(environmentState)
       .sort()
       .map((environment) => ({
@@ -94,6 +111,7 @@ export function buildApprovalExpirySummary(
         expiredApprovals: environmentState[environment].expiredApprovals,
         expiringSoon: environmentState[environment].expiringSoon,
         approvedAfterExpiry: environmentState[environment].approvedAfterExpiry,
+        oldestPendingMinutes: environmentState[environment].oldestPendingMinutes,
       })),
     windows: Object.keys(windowState)
       .sort()
@@ -143,9 +161,17 @@ function wasApprovedAfterExpiry(deployment: DeploymentRequestEntity): boolean {
   );
 }
 
+function wasOverrideApprovedAfterExpiry(deployment: DeploymentRequestEntity): boolean {
+  return Boolean(wasApprovedAfterExpiry(deployment) && deployment.approvalOverrideReason);
+}
+
 function classifyApprovalWindow(deployment: DeploymentRequestEntity, now: Date): string {
   if (!deployment.approvalExpiresAt) {
     return 'missing-expiry';
+  }
+
+  if (wasOverrideApprovedAfterExpiry(deployment)) {
+    return 'override-approved-late';
   }
 
   if (wasApprovedAfterExpiry(deployment)) {
@@ -165,4 +191,18 @@ function classifyApprovalWindow(deployment: DeploymentRequestEntity, now: Date):
   }
 
   return 'healthy';
+}
+
+function readPendingMinutes(deployment: DeploymentRequestEntity, now: Date): number {
+  if (!deployment.approvalRequestedAt) {
+    return 0;
+  }
+
+  const durationMs = now.getTime() - deployment.approvalRequestedAt.getTime();
+
+  if (durationMs <= 0) {
+    return 0;
+  }
+
+  return Math.round(durationMs / 60000);
 }

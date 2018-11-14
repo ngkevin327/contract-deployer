@@ -47,6 +47,7 @@ describe('buildApprovalExpirySummary', () => {
             approvalRequestedAt: new Date('2018-11-13T12:00:00.000Z'),
             approvalExpiresAt: new Date('2018-11-13T14:00:00.000Z'),
             approvedAt: new Date('2018-11-13T14:10:00.000Z'),
+            approvalOverrideReason: 'svp approval during incident',
             metadata: {
               approvalStatus: 'approved',
             },
@@ -60,7 +61,9 @@ describe('buildApprovalExpirySummary', () => {
       expiredApprovals: 1,
       expiringWithinThirtyMinutes: 1,
       approvedAfterExpiry: 1,
+      overrideApprovedAfterExpiry: 1,
       missingExpiryWindows: 0,
+      oldestPendingMinutes: 120,
       byEnvironment: [
         {
           environment: 'production',
@@ -68,6 +71,7 @@ describe('buildApprovalExpirySummary', () => {
           expiredApprovals: 1,
           expiringSoon: 1,
           approvedAfterExpiry: 1,
+          oldestPendingMinutes: 120,
         },
         {
           environment: 'staging',
@@ -75,6 +79,7 @@ describe('buildApprovalExpirySummary', () => {
           expiredApprovals: 0,
           expiringSoon: 0,
           approvedAfterExpiry: 0,
+          oldestPendingMinutes: 0,
         },
       ],
       windows: [
@@ -84,7 +89,7 @@ describe('buildApprovalExpirySummary', () => {
           statuses: ['ready'],
         },
         {
-          window: 'approved-late',
+          window: 'override-approved-late',
           deploymentCount: 1,
           statuses: ['ready'],
         },
@@ -126,7 +131,9 @@ describe('buildApprovalExpirySummary', () => {
       expiredApprovals: 0,
       expiringWithinThirtyMinutes: 0,
       approvedAfterExpiry: 0,
+      overrideApprovedAfterExpiry: 0,
       missingExpiryWindows: 1,
+      oldestPendingMinutes: 60,
       byEnvironment: [
         {
           environment: 'sandbox',
@@ -134,6 +141,7 @@ describe('buildApprovalExpirySummary', () => {
           expiredApprovals: 0,
           expiringSoon: 0,
           approvedAfterExpiry: 0,
+          oldestPendingMinutes: 60,
         },
       ],
       windows: [
@@ -170,9 +178,76 @@ describe('buildApprovalExpirySummary', () => {
       expiredApprovals: 0,
       expiringWithinThirtyMinutes: 0,
       approvedAfterExpiry: 0,
+      overrideApprovedAfterExpiry: 0,
       missingExpiryWindows: 0,
+      oldestPendingMinutes: 0,
       byEnvironment: [],
       windows: [],
+    });
+  });
+
+  it('separates late approvals with and without override reasons', () => {
+    expect(
+      buildApprovalExpirySummary(
+        [
+          {
+            id: 'dep-30',
+            environment: 'production',
+            status: 'ready',
+            approvalRequestedAt: new Date('2018-11-13T11:00:00.000Z'),
+            approvalExpiresAt: new Date('2018-11-13T12:00:00.000Z'),
+            approvedAt: new Date('2018-11-13T12:30:00.000Z'),
+            approvalOverrideReason: null,
+            metadata: {
+              approvalStatus: 'approved',
+            },
+          },
+          {
+            id: 'dep-31',
+            environment: 'production',
+            status: 'ready',
+            approvalRequestedAt: new Date('2018-11-13T11:00:00.000Z'),
+            approvalExpiresAt: new Date('2018-11-13T12:00:00.000Z'),
+            approvedAt: new Date('2018-11-13T12:35:00.000Z'),
+            approvalOverrideReason: 'director approval',
+            metadata: {
+              approvalStatus: 'approved',
+            },
+          },
+        ] as any,
+        now,
+      ),
+    ).toEqual({
+      totalTrackedDeployments: 2,
+      pendingApprovals: 0,
+      expiredApprovals: 0,
+      expiringWithinThirtyMinutes: 0,
+      approvedAfterExpiry: 2,
+      overrideApprovedAfterExpiry: 1,
+      missingExpiryWindows: 0,
+      oldestPendingMinutes: 0,
+      byEnvironment: [
+        {
+          environment: 'production',
+          pendingApprovals: 0,
+          expiredApprovals: 0,
+          expiringSoon: 0,
+          approvedAfterExpiry: 2,
+          oldestPendingMinutes: 0,
+        },
+      ],
+      windows: [
+        {
+          window: 'approved-late',
+          deploymentCount: 1,
+          statuses: ['ready'],
+        },
+        {
+          window: 'override-approved-late',
+          deploymentCount: 1,
+          statuses: ['ready'],
+        },
+      ],
     });
   });
 });
