@@ -187,6 +187,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('rollback-debt')
+  rollbackDebt(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getRollbackDebtSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

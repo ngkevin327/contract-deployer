@@ -149,6 +149,61 @@ without opening the full deployment record, raw audit payloads, or Redis state f
 - if `expiredApprovals` clusters in one environment, verify that environment policy has a realistic approval window before blaming release coordination.
 - `missing-expiry` windows are a data-quality problem and should be corrected before the next high-risk release.
 
+## Rollback debt endpoint
+
+- `GET /deployments/rollback-debt` focuses on failed requests that may still require operator-driven cleanup.
+- use this endpoint when the incident question is "what cleanup debt did failure leave behind?" rather than "why did the request fail?"
+- `deploymentsNeedingRollback` tracks failed rows whose metadata says required rollback steps still exist.
+- `missingRollbackPlans` highlights failures where cleanup is probably needed but the structured plan was never persisted.
+- `blockingRollbackSteps` is the rough workload indicator for manual or scripted rollback activity across the filtered set.
+
+## Rollback debt reading tips
+
+- high `missingRollbackPlans` with low `deploymentsNeedingRollback` usually means persistence gaps, not necessarily a dangerous live state.
+- a cluster of `action-required` buckets in production should trigger rollback review before broad retries.
+- if `covered` dominates but incidents remain open, the rollback plan may exist while the underlying execution is still blocked.
+- compare rollback debt with `failure-rollup` when responders need to separate root cause from cleanup scope.
+
+## Example rollback debt response
+
+```json
+{
+  "failedDeployments": 3,
+  "deploymentsNeedingRollback": 2,
+  "missingRollbackPlans": 1,
+  "blockingRollbackSteps": 3,
+  "byEnvironment": [
+    {
+      "environment": "production",
+      "failedDeployments": 2,
+      "deploymentsNeedingRollback": 2,
+      "missingRollbackPlans": 1,
+      "blockingRollbackSteps": 3
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "action-required",
+      "deploymentCount": 1,
+      "statuses": ["failed"]
+    },
+    {
+      "bucket": "missing-plan",
+      "deploymentCount": 1,
+      "statuses": ["failed"]
+    }
+  ]
+}
+```
+
+## Rollback debt drill
+
+1. Pull the filtered rollback debt summary for the environment and release you plan to recover.
+2. Open the failed request list only for `action-required` and `missing-plan` rows.
+3. If `missingRollbackPlans` is non-zero, inspect audit and timeline data before recreating manual cleanup steps.
+4. If `blockingRollbackSteps` is high, split cleanup ownership before retrying deployments from the same release.
+5. Re-check `rollback-debt` after cleanup; the value should fall before the failure rollup fully clears.
+
 ## Typical interpretations
 
 - `failureCategory: rpc` plus `failureOperatorAction: inspect-rpc` usually means chain or provider turbulence, not a malformed request.

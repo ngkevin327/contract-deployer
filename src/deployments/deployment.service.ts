@@ -46,6 +46,10 @@ import {
   ApprovalExpirySummary,
   buildApprovalExpirySummary,
 } from './approval-expiry-summary';
+import {
+  buildRollbackDebtSummary,
+  RollbackDebtSummary,
+} from './rollback-debt-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -343,6 +347,15 @@ export class DeploymentService {
     });
 
     return buildApprovalExpirySummary(deployments);
+  }
+
+  async getRollbackDebtSummary(query: ListDeploymentsQuery = {}): Promise<RollbackDebtSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildRollbackDebtSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

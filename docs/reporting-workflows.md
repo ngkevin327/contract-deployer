@@ -111,3 +111,29 @@ incident review, release handoff, and day-to-day queue inspection.
 - Approval expiry data is meant for release managers and on-call engineers, not for end-user reporting.
 - Treat the summary as a decision aid for coordination; the underlying deployment list remains the source of truth for exact timestamps.
 - When incident updates mention "approvals are backing up," include both the environment and the `expiringWithinThirtyMinutes` count so responders know how urgent the queue is.
+
+## Rollback debt triage
+
+- Start with `GET /deployments/rollback-debt?environment=production` after a noisy failure burst or aborted release.
+- Review `missingRollbackPlans` before asking operators to re-run rollback steps manually.
+- Use `blockingRollbackSteps` as the rough estimate for how much cleanup work remains in the batch.
+- If `action-required` buckets rise while the failure rate is stable, the team is paying down root cause slower than cleanup debt accumulates.
+
+## Suggested rollback handoff notes
+
+- Include the filtered environment, release ID, and `blockingRollbackSteps` count in the handoff so the next responder knows the cleanup scope immediately.
+- When `missingRollbackPlans` is non-zero, record whether the team recreated the plan from audit history or intentionally deferred cleanup.
+- Treat repeated `action-required` rows for the same release as a sequencing problem, not just a deployment-service defect.
+- If rollback debt stays high while confirmation traffic looks normal, focus on cleanup tooling instead of chain health.
+
+## Escalation prompts
+
+- "Rollback debt is rising" should always be followed by the environment and the count of `missingRollbackPlans`.
+- "Cleanup is blocked" should mention whether the blocker is missing plan data or outstanding required steps.
+- "Safe to retry" should only be used once the rollback debt view shows either `covered` or no remaining failed rows for the release.
+- If the handoff skips rollback debt entirely, ask for it before approving a bulk retry.
+
+## Review questions
+
+- Did the rollback debt view narrow the cleanup scope before anyone retried failed deployments?
+- Did the handoff capture whether missing rollback plans were recreated or deferred?
