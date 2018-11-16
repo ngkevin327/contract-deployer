@@ -6,11 +6,18 @@ export interface SignerDriftSummary {
   signerKeyCount: number;
   digestMismatches: number;
   missingSigningIntent: number;
+  missingAlgorithm: number;
   bySigner: Array<{
     signerKeyId: string;
     deploymentCount: number;
     digestCount: number;
     missingSigningIntent: number;
+    algorithms: string[];
+  }>;
+  byAlgorithm: Array<{
+    algorithm: string;
+    deploymentCount: number;
+    signerKeys: string[];
   }>;
   buckets: Array<{
     bucket: string;
@@ -30,6 +37,7 @@ export function buildSignerDriftSummary(
         deploymentCount: number;
         digests: Record<string, boolean>;
         missingSigningIntent: number;
+        algorithms: Record<string, boolean>;
       }
     >
   >((memo, deployment) => {
@@ -38,8 +46,10 @@ export function buildSignerDriftSummary(
       deploymentCount: 0,
       digests: {},
       missingSigningIntent: 0,
+      algorithms: {},
     };
     const digest = readDigestFingerprint(deployment);
+    const algorithm = readSigningAlgorithm(deployment);
 
     current.deploymentCount += 1;
 
@@ -51,7 +61,25 @@ export function buildSignerDriftSummary(
       current.missingSigningIntent += 1;
     }
 
+    if (algorithm) {
+      current.algorithms[algorithm] = true;
+    }
+
     memo[signerKeyId] = current;
+    return memo;
+  }, {});
+  const algorithmState = signedDeployments.reduce<
+    Record<string, { deploymentCount: number; signerKeys: Record<string, boolean> }>
+  >((memo, deployment) => {
+    const algorithm = readSigningAlgorithm(deployment) || 'unknown';
+    const current = memo[algorithm] || {
+      deploymentCount: 0,
+      signerKeys: {},
+    };
+
+    current.deploymentCount += 1;
+    current.signerKeys[deployment.signerKeyId || 'unknown'] = true;
+    memo[algorithm] = current;
     return memo;
   }, {});
   const bucketState = signedDeployments.reduce<
@@ -76,6 +104,7 @@ export function buildSignerDriftSummary(
       return Object.keys(signerState[signerKeyId].digests).length > 1;
     }).length,
     missingSigningIntent: signedDeployments.filter((deployment) => !readSigningIntent(deployment)).length,
+    missingAlgorithm: signedDeployments.filter((deployment) => !readSigningAlgorithm(deployment)).length,
     bySigner: Object.keys(signerState)
       .sort()
       .map((signerKeyId) => ({
@@ -83,6 +112,14 @@ export function buildSignerDriftSummary(
         deploymentCount: signerState[signerKeyId].deploymentCount,
         digestCount: Object.keys(signerState[signerKeyId].digests).length,
         missingSigningIntent: signerState[signerKeyId].missingSigningIntent,
+        algorithms: Object.keys(signerState[signerKeyId].algorithms).sort(),
+      })),
+    byAlgorithm: Object.keys(algorithmState)
+      .sort()
+      .map((algorithm) => ({
+        algorithm,
+        deploymentCount: algorithmState[algorithm].deploymentCount,
+        signerKeys: Object.keys(algorithmState[algorithm].signerKeys).sort(),
       })),
     buckets: Object.keys(bucketState)
       .sort()
@@ -99,6 +136,10 @@ function classifySignerBucket(deployment: DeploymentRequestEntity): string {
     return 'missing-intent';
   }
 
+  if (!readSigningAlgorithm(deployment)) {
+    return 'missing-algorithm';
+  }
+
   if (!readDigestFingerprint(deployment)) {
     return 'missing-digest';
   }
@@ -108,4 +149,8 @@ function classifySignerBucket(deployment: DeploymentRequestEntity): string {
 
 function readSigningIntent(deployment: DeploymentRequestEntity): string | null {
   return readMetadataString(deployment, 'signingIntent');
+}
+
+function readSigningAlgorithm(deployment: DeploymentRequestEntity): string | null {
+  return readMetadataString(deployment, 'signerAlgorithm');
 }
