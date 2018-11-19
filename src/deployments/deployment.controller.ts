@@ -194,6 +194,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('retry-exhaustion')
+  retryExhaustion(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getRetryExhaustionSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

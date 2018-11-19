@@ -204,6 +204,64 @@ without opening the full deployment record, raw audit payloads, or Redis state f
 4. If `blockingRollbackSteps` is high, split cleanup ownership before retrying deployments from the same release.
 5. Re-check `rollback-debt` after cleanup; the value should fall before the failure rollup fully clears.
 
+## Retry exhaustion endpoint
+
+- `GET /deployments/retry-exhaustion` shows which failed requests are still recoverable and which ones have burned through the retry budget.
+- the service evaluates the summary against the configured runtime max-attempt value, so environment settings change the exhausted threshold automatically.
+- `retryableFailures` counts failures that policy still permits to retry.
+- `exhaustedFailures` counts failures that are both retryable in principle and already at or above the configured attempt budget.
+- `averageAttemptCount` is a rough indicator for whether the failure set is young or already thrashed.
+
+## Retry exhaustion interpretation
+
+- `policy-blocked` buckets mean another retry is not the next action, even if the attempt count is low.
+- a high `averageAttemptCount` with low `exhaustedFailures` often means the system is retrying around the threshold but not fully giving up yet.
+- rising `exhaustedFailures` in one failure category usually points at a deeper infrastructure or policy mismatch, not simple bad luck.
+- compare retry exhaustion with `failure-rollup` before increasing worker concurrency.
+
+## Example retry exhaustion response
+
+```json
+{
+  "failedDeployments": 3,
+  "retryableFailures": 2,
+  "exhaustedFailures": 1,
+  "averageAttemptCount": 2.3,
+  "byFailureCategory": [
+    {
+      "category": "approval",
+      "deploymentCount": 1,
+      "exhaustedFailures": 0
+    },
+    {
+      "category": "rpc",
+      "deploymentCount": 2,
+      "exhaustedFailures": 1
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "exhausted",
+      "deploymentCount": 1,
+      "statuses": ["failed"]
+    },
+    {
+      "bucket": "recoverable",
+      "deploymentCount": 1,
+      "statuses": ["failed"]
+    }
+  ]
+}
+```
+
+## Retry exhaustion drill
+
+1. Pull the retry exhaustion summary for the affected environment.
+2. Compare `exhaustedFailures` against `retryableFailures` before approving any bulk retry.
+3. If one failure category dominates, open its supporting endpoint or logs before touching queue settings.
+4. If `policy-blocked` rows dominate, stop retry tuning and review approval or release policy instead.
+5. Re-check the summary after intervention to confirm the failed set actually moved.
+
 ## Typical interpretations
 
 - `failureCategory: rpc` plus `failureOperatorAction: inspect-rpc` usually means chain or provider turbulence, not a malformed request.

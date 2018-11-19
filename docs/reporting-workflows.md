@@ -137,3 +137,23 @@ incident review, release handoff, and day-to-day queue inspection.
 
 - Did the rollback debt view narrow the cleanup scope before anyone retried failed deployments?
 - Did the handoff capture whether missing rollback plans were recreated or deferred?
+
+## Retry budget triage
+
+- Start with `GET /deployments/retry-exhaustion` when responders are debating whether to keep retrying or escalate.
+- Filter by environment and failure category before discussing bulk requeues.
+- Use `exhaustedFailures` as the indicator that automation already spent its normal budget.
+- If `policy-blocked` dominates, route the incident to approval, release, or policy owners instead of raising retry pressure.
+- If `recoverable` dominates with low attempt counts, compare worker and chain health before changing configuration.
+
+## Retry handoff notes
+
+- Include both `averageAttemptCount` and `exhaustedFailures` when explaining why a release was or was not requeued.
+- If the same failure category is exhausted across environments, call that out explicitly in the handoff.
+- When a responder overrides the normal retry budget, capture that decision outside the summary so the next on-call engineer understands why history diverged from policy.
+
+## Retry review prompts
+
+- Did the summary show whether the incident was truly out of retry budget or only policy-blocked?
+- Did the handoff identify the dominant failure category before asking for more retries?
+- Did responders compare retry exhaustion with worker health before changing automation settings?

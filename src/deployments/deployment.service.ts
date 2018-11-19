@@ -50,6 +50,10 @@ import {
   buildRollbackDebtSummary,
   RollbackDebtSummary,
 } from './rollback-debt-summary';
+import {
+  buildRetryExhaustionSummary,
+  RetryExhaustionSummary,
+} from './retry-exhaustion-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -356,6 +360,18 @@ export class DeploymentService {
     });
 
     return buildRollbackDebtSummary(deployments);
+  }
+
+  async getRetryExhaustionSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<RetryExhaustionSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+    const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
+
+    return buildRetryExhaustionSummary(deployments, maxAttempts);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
