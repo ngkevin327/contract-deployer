@@ -6,11 +6,13 @@ export interface FinalityLagSummary {
   laggingConfirmations: number;
   averageConfirmationMinutes: number;
   stalePhaseRows: number;
+  unknownConfirmationStarts: number;
   byNetwork: Array<{
     network: string;
     deploymentCount: number;
     laggingConfirmations: number;
     averageConfirmationMinutes: number;
+    unknownConfirmationStarts: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -25,12 +27,21 @@ export function buildFinalityLagSummary(
 ): FinalityLagSummary {
   const confirmingDeployments = deployments.filter((deployment) => deployment.status === DeploymentStatus.Confirming);
   const networkState = confirmingDeployments.reduce<
-    Record<string, { deploymentCount: number; laggingConfirmations: number; confirmationMinutes: number[] }>
+    Record<
+      string,
+      {
+        deploymentCount: number;
+        laggingConfirmations: number;
+        confirmationMinutes: number[];
+        unknownConfirmationStarts: number;
+      }
+    >
   >((memo, deployment) => {
     const current = memo[deployment.network] || {
       deploymentCount: 0,
       laggingConfirmations: 0,
       confirmationMinutes: [],
+      unknownConfirmationStarts: 0,
     };
     const confirmationMinutes = readConfirmationMinutes(deployment, now);
 
@@ -42,6 +53,10 @@ export function buildFinalityLagSummary(
 
     if (confirmationMinutes !== null && confirmationMinutes >= 15) {
       current.laggingConfirmations += 1;
+    }
+
+    if (confirmationMinutes === null) {
+      current.unknownConfirmationStarts += 1;
     }
 
     memo[deployment.network] = current;
@@ -76,6 +91,9 @@ export function buildFinalityLagSummary(
     stalePhaseRows: deployments.filter((deployment) => {
       return deployment.status === DeploymentStatus.Confirming && readPhase(deployment) === 'broadcasted';
     }).length,
+    unknownConfirmationStarts: confirmingDeployments.filter((deployment) => {
+      return readConfirmationMinutes(deployment, now) === null;
+    }).length,
     byNetwork: Object.keys(networkState)
       .sort()
       .map((network) => ({
@@ -83,6 +101,7 @@ export function buildFinalityLagSummary(
         deploymentCount: networkState[network].deploymentCount,
         laggingConfirmations: networkState[network].laggingConfirmations,
         averageConfirmationMinutes: average(networkState[network].confirmationMinutes),
+        unknownConfirmationStarts: networkState[network].unknownConfirmationStarts,
       })),
     buckets: Object.keys(bucketState)
       .sort()
