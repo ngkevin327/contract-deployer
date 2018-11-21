@@ -35,6 +35,8 @@ describe('buildQueueSaturationSummary', () => {
       pendingDeployments: 1,
       readyDeployments: 1,
       broadcastingDeployments: 1,
+      validatingDeployments: 0,
+      overloadedEnvironments: 0,
       byEnvironment: [
         {
           environment: 'production',
@@ -42,7 +44,9 @@ describe('buildQueueSaturationSummary', () => {
           pendingDeployments: 1,
           readyDeployments: 1,
           broadcastingDeployments: 1,
+          validatingDeployments: 0,
           utilization: 67,
+          saturation: 'busy',
         },
         {
           environment: 'staging',
@@ -50,7 +54,9 @@ describe('buildQueueSaturationSummary', () => {
           pendingDeployments: 0,
           readyDeployments: 0,
           broadcastingDeployments: 0,
+          validatingDeployments: 0,
           utilization: 0,
+          saturation: 'steady',
         },
       ],
       buckets: [
@@ -78,6 +84,99 @@ describe('buildQueueSaturationSummary', () => {
           bucket: 'queueing',
           deploymentCount: 1,
           environments: ['production'],
+        },
+      ],
+    });
+  });
+
+  it('marks overloaded environments when queueing pressure is sustained', () => {
+    expect(
+      buildQueueSaturationSummary([
+        {
+          id: 'dep-10',
+          environment: 'production',
+          status: 'pending',
+        },
+        {
+          id: 'dep-11',
+          environment: 'production',
+          status: 'pending',
+        },
+        {
+          id: 'dep-12',
+          environment: 'production',
+          status: 'pending',
+        },
+        {
+          id: 'dep-13',
+          environment: 'production',
+          status: 'broadcasting',
+        },
+        {
+          id: 'dep-14',
+          environment: 'production',
+          status: 'ready',
+        },
+        {
+          id: 'dep-15',
+          environment: 'staging',
+          status: 'validating',
+        },
+        {
+          id: 'dep-16',
+          environment: 'staging',
+          status: 'validating',
+        },
+      ] as any),
+    ).toEqual({
+      activeDeployments: 7,
+      pendingDeployments: 3,
+      readyDeployments: 1,
+      broadcastingDeployments: 1,
+      validatingDeployments: 2,
+      overloadedEnvironments: 1,
+      byEnvironment: [
+        {
+          environment: 'production',
+          activeDeployments: 5,
+          pendingDeployments: 3,
+          readyDeployments: 1,
+          broadcastingDeployments: 1,
+          validatingDeployments: 0,
+          utilization: 40,
+          saturation: 'overloaded',
+        },
+        {
+          environment: 'staging',
+          activeDeployments: 2,
+          pendingDeployments: 0,
+          readyDeployments: 0,
+          broadcastingDeployments: 0,
+          validatingDeployments: 2,
+          utilization: 0,
+          saturation: 'busy',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'broadcasting',
+          deploymentCount: 1,
+          environments: ['production'],
+        },
+        {
+          bucket: 'pending',
+          deploymentCount: 3,
+          environments: ['production'],
+        },
+        {
+          bucket: 'queueing',
+          deploymentCount: 1,
+          environments: ['production'],
+        },
+        {
+          bucket: 'validating',
+          deploymentCount: 2,
+          environments: ['staging'],
         },
       ],
     });

@@ -5,13 +5,17 @@ export interface QueueSaturationSummary {
   pendingDeployments: number;
   readyDeployments: number;
   broadcastingDeployments: number;
+  validatingDeployments: number;
+  overloadedEnvironments: number;
   byEnvironment: Array<{
     environment: string;
     activeDeployments: number;
     pendingDeployments: number;
     readyDeployments: number;
     broadcastingDeployments: number;
+    validatingDeployments: number;
     utilization: number;
+    saturation: string;
   }>;
   buckets: Array<{
     bucket: string;
@@ -32,6 +36,7 @@ export function buildQueueSaturationSummary(
         pendingDeployments: number;
         readyDeployments: number;
         broadcastingDeployments: number;
+        validatingDeployments: number;
       }
     >
   >((memo, deployment) => {
@@ -40,6 +45,7 @@ export function buildQueueSaturationSummary(
       pendingDeployments: 0,
       readyDeployments: 0,
       broadcastingDeployments: 0,
+      validatingDeployments: 0,
     };
 
     current.activeDeployments += 1;
@@ -54,6 +60,10 @@ export function buildQueueSaturationSummary(
 
     if (deployment.status === DeploymentStatus.Broadcasting) {
       current.broadcastingDeployments += 1;
+    }
+
+    if (deployment.status === DeploymentStatus.Validating) {
+      current.validatingDeployments += 1;
     }
 
     memo[deployment.environment] = current;
@@ -79,6 +89,10 @@ export function buildQueueSaturationSummary(
     pendingDeployments: activeDeployments.filter((deployment) => deployment.status === DeploymentStatus.Pending).length,
     readyDeployments: activeDeployments.filter((deployment) => deployment.status === DeploymentStatus.Ready).length,
     broadcastingDeployments: activeDeployments.filter((deployment) => deployment.status === DeploymentStatus.Broadcasting).length,
+    validatingDeployments: activeDeployments.filter((deployment) => deployment.status === DeploymentStatus.Validating).length,
+    overloadedEnvironments: Object.keys(environmentState).filter((environment) => {
+      return classifyEnvironmentSaturation(environmentState[environment]) === 'overloaded';
+    }).length,
     byEnvironment: Object.keys(environmentState)
       .sort()
       .map((environment) => {
@@ -89,7 +103,9 @@ export function buildQueueSaturationSummary(
           pendingDeployments: state.pendingDeployments,
           readyDeployments: state.readyDeployments,
           broadcastingDeployments: state.broadcastingDeployments,
+          validatingDeployments: state.validatingDeployments,
           utilization: calculateUtilization(state),
+          saturation: classifyEnvironmentSaturation(state),
         };
       }),
     buckets: Object.keys(bucketState)
@@ -129,6 +145,10 @@ function classifyQueueBucket(deployment: DeploymentRequestEntity): string {
     return 'broadcasting';
   }
 
+  if (deployment.status === DeploymentStatus.Validating) {
+    return 'validating';
+  }
+
   return 'executing';
 }
 
@@ -137,10 +157,31 @@ function calculateUtilization(state: {
   pendingDeployments: number;
   readyDeployments: number;
   broadcastingDeployments: number;
+  validatingDeployments: number;
 }): number {
   if (state.activeDeployments === 0) {
     return 0;
   }
 
   return Math.round(((state.readyDeployments + state.broadcastingDeployments) / state.activeDeployments) * 100);
+}
+
+function classifyEnvironmentSaturation(state: {
+  activeDeployments: number;
+  pendingDeployments: number;
+  readyDeployments: number;
+  broadcastingDeployments: number;
+  validatingDeployments: number;
+}): string {
+  const utilization = calculateUtilization(state);
+
+  if (utilization >= 70 || state.pendingDeployments >= 3) {
+    return 'overloaded';
+  }
+
+  if (utilization >= 40 || state.validatingDeployments >= 2) {
+    return 'busy';
+  }
+
+  return 'steady';
 }
