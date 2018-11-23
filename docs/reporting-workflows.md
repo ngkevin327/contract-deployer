@@ -157,3 +157,34 @@ incident review, release handoff, and day-to-day queue inspection.
 - Did the summary show whether the incident was truly out of retry budget or only policy-blocked?
 - Did the handoff identify the dominant failure category before asking for more retries?
 - Did responders compare retry exhaustion with worker health before changing automation settings?
+
+## Release duplication triage
+
+- Start with `GET /deployments/release-collisions` when a release appears twice in the queue or on the same contract target.
+- Filter by environment before assuming the duplication is dangerous.
+- Review `byContractTarget` first when the risk is on-chain contention, and `byReleaseId` first when the risk is process duplication.
+- If the same target is duplicated while queue saturation is already high, serialize work before adding more retries or workers.
+
+## Release duplication handoff notes
+
+- Include the exact contract target string in the handoff when duplicates share the same chain destination.
+- Note whether the duplicate release IDs are active simultaneously or one is already failed/succeeded.
+- If responders decide duplicates are intentional, record that explicitly so later operators do not "clean up" legitimate parallel work.
+
+## Release duplication review prompts
+
+- Did the collision summary distinguish between harmless cross-environment reuse and dangerous same-target overlap?
+- Did the handoff capture whether duplicate requests were serialized, cancelled, or intentionally left alone?
+- Did responders compare contract-target collisions against queue saturation before acting?
+
+## Collision escalation phrasing
+
+- "Duplicate release ID" should include whether the duplication also shared a contract target.
+- "Parallel target collision" should include the exact target and the number of affected deployments.
+- If the overlap was intentional, say so explicitly in the escalation note.
+
+## Decision guardrail
+
+- Do not cancel duplicate work until the collision summary and the queue view agree on which request should survive.
+- When in doubt, serialize first and delete later.
+- Capture that decision in the incident notes.

@@ -262,6 +262,53 @@ without opening the full deployment record, raw audit payloads, or Redis state f
 4. If `policy-blocked` rows dominate, stop retry tuning and review approval or release policy instead.
 5. Re-check the summary after intervention to confirm the failed set actually moved.
 
+## Release collision endpoint
+
+- `GET /deployments/release-collisions` highlights duplicate release IDs and overlapping contract targets across the filtered request set.
+- use it when operators suspect a release was queued twice, or when multiple requests appear to be racing toward the same target contract.
+- `duplicateReleaseIds` counts release identifiers reused across more than one request.
+- `duplicateContractTargets` counts contract/environment/network targets that have more than one request pointed at them.
+- `affectedDeployments` is the broadest blast-radius indicator for duplicate work.
+
+## Release collision reading tips
+
+- duplicated release IDs across different environments may be intentional; duplicated contract targets in the same environment deserve more scrutiny.
+- if `affectedDeployments` is high but `duplicateReleaseIds` is low, the real issue is likely parallel work against one contract target.
+- compare release collisions with queue saturation before deciding whether to cancel, serialize, or let the queue drain naturally.
+- use the per-target breakdown to identify which release IDs need sequencing rather than immediate deletion.
+
+## Example release collision response
+
+```json
+{
+  "duplicateReleaseIds": 1,
+  "duplicateContractTargets": 1,
+  "affectedDeployments": 3,
+  "byReleaseId": [
+    {
+      "releaseId": "rel-1",
+      "deploymentCount": 2,
+      "environments": ["production"]
+    }
+  ],
+  "byContractTarget": [
+    {
+      "contractTarget": "Treasury:production:mainnet",
+      "deploymentCount": 3,
+      "releaseIds": ["rel-1", "rel-2"]
+    }
+  ]
+}
+```
+
+## Release collision drill
+
+1. Pull the collision summary for the affected environment and contract name.
+2. Check `byContractTarget` before cancelling anything, because same-target overlap is higher risk than reused labels alone.
+3. Compare the affected targets against queue saturation to see whether the system is already absorbing the overlap.
+4. If one release ID appears multiple times, review audit and request metadata to decide whether the duplicate is intentional.
+5. Document the chosen resolution so future responders understand whether serialization or cancellation was expected.
+
 ## Typical interpretations
 
 - `failureCategory: rpc` plus `failureOperatorAction: inspect-rpc` usually means chain or provider turbulence, not a malformed request.

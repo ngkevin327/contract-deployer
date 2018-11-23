@@ -201,6 +201,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('release-collisions')
+  releaseCollisions(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getReleaseCollisionSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

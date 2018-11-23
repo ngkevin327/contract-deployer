@@ -54,6 +54,10 @@ import {
   buildRetryExhaustionSummary,
   RetryExhaustionSummary,
 } from './retry-exhaustion-summary';
+import {
+  buildReleaseCollisionSummary,
+  ReleaseCollisionSummary,
+} from './release-collision-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -372,6 +376,17 @@ export class DeploymentService {
     const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
 
     return buildRetryExhaustionSummary(deployments, maxAttempts);
+  }
+
+  async getReleaseCollisionSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<ReleaseCollisionSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildReleaseCollisionSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
