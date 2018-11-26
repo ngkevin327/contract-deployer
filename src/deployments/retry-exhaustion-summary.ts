@@ -5,11 +5,14 @@ export interface RetryExhaustionSummary {
   failedDeployments: number;
   retryableFailures: number;
   exhaustedFailures: number;
+  nearLimitFailures: number;
+  policyBlockedFailures: number;
   averageAttemptCount: number;
   byFailureCategory: Array<{
     category: string;
     deploymentCount: number;
     exhaustedFailures: number;
+    nearLimitFailures: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -24,18 +27,23 @@ export function buildRetryExhaustionSummary(
 ): RetryExhaustionSummary {
   const failedDeployments = deployments.filter((deployment) => deployment.status === DeploymentStatus.Failed);
   const categoryState = failedDeployments.reduce<
-    Record<string, { deploymentCount: number; exhaustedFailures: number }>
+    Record<string, { deploymentCount: number; exhaustedFailures: number; nearLimitFailures: number }>
   >((memo, deployment) => {
     const category = readFailureCategory(deployment) || 'unknown';
     const current = memo[category] || {
       deploymentCount: 0,
       exhaustedFailures: 0,
+      nearLimitFailures: 0,
     };
 
     current.deploymentCount += 1;
 
     if (isExhaustedFailure(deployment, maxAttempts)) {
       current.exhaustedFailures += 1;
+    }
+
+    if (isNearLimitFailure(deployment, maxAttempts)) {
+      current.nearLimitFailures += 1;
     }
 
     memo[category] = current;
@@ -60,6 +68,8 @@ export function buildRetryExhaustionSummary(
     failedDeployments: failedDeployments.length,
     retryableFailures: failedDeployments.filter((deployment) => readRetryableFailure(deployment)).length,
     exhaustedFailures: failedDeployments.filter((deployment) => isExhaustedFailure(deployment, maxAttempts)).length,
+    nearLimitFailures: failedDeployments.filter((deployment) => isNearLimitFailure(deployment, maxAttempts)).length,
+    policyBlockedFailures: failedDeployments.filter((deployment) => readRetryableFailure(deployment) === false).length,
     averageAttemptCount: average(failedDeployments.map((deployment) => deployment.attemptCount || 0)),
     byFailureCategory: Object.keys(categoryState)
       .sort()
@@ -67,6 +77,7 @@ export function buildRetryExhaustionSummary(
         category,
         deploymentCount: categoryState[category].deploymentCount,
         exhaustedFailures: categoryState[category].exhaustedFailures,
+        nearLimitFailures: categoryState[category].nearLimitFailures,
       })),
     buckets: Object.keys(bucketState)
       .sort()
@@ -96,6 +107,13 @@ function classifyRetryBucket(deployment: DeploymentRequestEntity, maxAttempts: n
 
 function isExhaustedFailure(deployment: DeploymentRequestEntity, maxAttempts: number): boolean {
   return Boolean(readRetryableFailure(deployment) && deployment.attemptCount >= maxAttempts);
+}
+
+function isNearLimitFailure(deployment: DeploymentRequestEntity, maxAttempts: number): boolean {
+  return Boolean(
+    readRetryableFailure(deployment)
+      && deployment.attemptCount === maxAttempts - 1,
+  );
 }
 
 function average(values: number[]): number {
