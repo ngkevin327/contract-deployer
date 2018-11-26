@@ -309,6 +309,57 @@ without opening the full deployment record, raw audit payloads, or Redis state f
 4. If one release ID appears multiple times, review audit and request metadata to decide whether the duplicate is intentional.
 5. Document the chosen resolution so future responders understand whether serialization or cancellation was expected.
 
+## Signer drift endpoint
+
+- `GET /deployments/signer-drift` summarizes whether signer keys, digest fingerprints, and signing metadata are drifting across a filtered deployment set.
+- use it when retries look correct on paper but the signing path may have changed underneath them.
+- `digestMismatches` counts signer keys that saw more than one digest fingerprint within the result set.
+- `missingSigningIntent` and `missingAlgorithm` are metadata quality checks that help explain why signer comparisons are incomplete.
+- `bySigner` is the fastest way to spot one key behaving differently from the rest.
+
+## Signer drift reading tips
+
+- a signer with several digests is not always wrong, but it deserves a closer look if the release ID and constructor inputs should have stayed stable.
+- `missingAlgorithm` often points at older rows or partial instrumentation rather than a cryptographic issue by itself.
+- compare signer drift with retry exhaustion when responders suspect retries are mutating inputs between attempts.
+- if one environment shows healthy signer metadata and another does not, check rollout order before assuming a KMS fault.
+
+## Example signer drift response
+
+```json
+{
+  "totalSignedDeployments": 3,
+  "signerKeyCount": 2,
+  "digestMismatches": 1,
+  "missingSigningIntent": 1,
+  "missingAlgorithm": 1,
+  "bySigner": [
+    {
+      "signerKeyId": "kms-prod",
+      "deploymentCount": 2,
+      "digestCount": 2,
+      "missingSigningIntent": 0,
+      "algorithms": ["ECDSA_SHA_256"]
+    }
+  ],
+  "byAlgorithm": [
+    {
+      "algorithm": "ECDSA_SHA_256",
+      "deploymentCount": 2,
+      "signerKeys": ["kms-prod"]
+    }
+  ]
+}
+```
+
+## Signer drift drill
+
+1. Pull the signer drift summary for the affected release or contract.
+2. Check whether the drift sits on one signer key or spans multiple keys.
+3. Compare digest differences against retry history before assuming KMS inconsistency.
+4. If metadata is missing, confirm whether the gap is historical or from current traffic.
+5. Capture the result in the incident notes so later retries can be compared against the same baseline.
+
 ## Typical interpretations
 
 - `failureCategory: rpc` plus `failureOperatorAction: inspect-rpc` usually means chain or provider turbulence, not a malformed request.

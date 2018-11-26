@@ -188,3 +188,32 @@ incident review, release handoff, and day-to-day queue inspection.
 - Do not cancel duplicate work until the collision summary and the queue view agree on which request should survive.
 - When in doubt, serialize first and delete later.
 - Capture that decision in the incident notes.
+
+## Signer drift triage
+
+- Start with `GET /deployments/signer-drift` when a retry appears to have different signing output than the original request.
+- Filter to one release or contract first; broad signer comparisons are less actionable during an incident.
+- Use `bySigner` to identify whether the drift clusters around one key or one environment.
+- If digests drift but queue and retry pressure look normal, inspect request metadata before changing KMS configuration.
+- Missing signer metadata should be treated as an observability gap, not proof of signer malfunction.
+
+## Signer drift handoff notes
+
+- Include the signer key ID and digest count when escalating possible signer inconsistency.
+- Note whether missing algorithm or intent fields came from historical data or fresh requests.
+- If responders confirm the drift is expected, capture the reason so future investigations can filter it out quickly.
+
+## Signer drift review prompts
+
+- Did the summary separate metadata gaps from real digest divergence?
+- Did the handoff identify the signer key responsible for the drift?
+- Did responders compare signer drift with retry history before escalating KMS?
+
+## Escalation wording
+
+- "Signer drift detected" should include the key ID and whether the drift was digest, algorithm, or missing metadata.
+- Mention whether the drift affected one environment or several.
+
+## Guardrail
+
+- Do not rotate signer configuration based on drift alone without comparing request inputs first.

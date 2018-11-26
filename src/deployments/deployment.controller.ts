@@ -208,6 +208,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('signer-drift')
+  signerDrift(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getSignerDriftSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

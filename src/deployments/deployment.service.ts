@@ -58,6 +58,10 @@ import {
   buildReleaseCollisionSummary,
   ReleaseCollisionSummary,
 } from './release-collision-summary';
+import {
+  buildSignerDriftSummary,
+  SignerDriftSummary,
+} from './signer-drift-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -387,6 +391,15 @@ export class DeploymentService {
     });
 
     return buildReleaseCollisionSummary(deployments);
+  }
+
+  async getSignerDriftSummary(query: ListDeploymentsQuery = {}): Promise<SignerDriftSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildSignerDriftSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
