@@ -62,6 +62,10 @@ import {
   buildSignerDriftSummary,
   SignerDriftSummary,
 } from './signer-drift-summary';
+import {
+  BroadcastBacklogSummary,
+  buildBroadcastBacklogSummary,
+} from './broadcast-backlog-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -400,6 +404,17 @@ export class DeploymentService {
     });
 
     return buildSignerDriftSummary(deployments);
+  }
+
+  async getBroadcastBacklogSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<BroadcastBacklogSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildBroadcastBacklogSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

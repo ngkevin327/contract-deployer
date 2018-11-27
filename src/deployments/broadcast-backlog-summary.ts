@@ -4,12 +4,14 @@ import { readApprovalStatus, readPhase } from './deployment-metadata';
 export interface BroadcastBacklogSummary {
   queuedDeployments: number;
   blockedApprovals: number;
+  expiredApprovals: number;
   staleReadyDeployments: number;
   inflightBroadcasts: number;
   byEnvironment: Array<{
     environment: string;
     queuedDeployments: number;
     blockedApprovals: number;
+    expiredApprovals: number;
     staleReadyDeployments: number;
     oldestReadyMinutes: number;
   }>;
@@ -31,6 +33,7 @@ export function buildBroadcastBacklogSummary(
       {
         queuedDeployments: number;
         blockedApprovals: number;
+        expiredApprovals: number;
         staleReadyDeployments: number;
         oldestReadyMinutes: number;
       }
@@ -39,6 +42,7 @@ export function buildBroadcastBacklogSummary(
     const current = memo[deployment.environment] || {
       queuedDeployments: 0,
       blockedApprovals: 0,
+      expiredApprovals: 0,
       staleReadyDeployments: 0,
       oldestReadyMinutes: 0,
     };
@@ -49,6 +53,10 @@ export function buildBroadcastBacklogSummary(
 
     if (isApprovalBlocked(deployment)) {
       current.blockedApprovals += 1;
+    }
+
+    if (isExpiredApproval(deployment)) {
+      current.expiredApprovals += 1;
     }
 
     if (readyMinutes >= 20) {
@@ -76,6 +84,7 @@ export function buildBroadcastBacklogSummary(
   return {
     queuedDeployments: queuedDeployments.length,
     blockedApprovals: queuedDeployments.filter((deployment) => isApprovalBlocked(deployment)).length,
+    expiredApprovals: deployments.filter((deployment) => isExpiredApproval(deployment)).length,
     staleReadyDeployments: queuedDeployments.filter((deployment) => readReadyMinutes(deployment, now) >= 20).length,
     inflightBroadcasts: deployments.filter((deployment) => deployment.status === DeploymentStatus.Broadcasting).length,
     byEnvironment: Object.keys(environmentState)
@@ -84,6 +93,7 @@ export function buildBroadcastBacklogSummary(
         environment,
         queuedDeployments: environmentState[environment].queuedDeployments,
         blockedApprovals: environmentState[environment].blockedApprovals,
+        expiredApprovals: environmentState[environment].expiredApprovals,
         staleReadyDeployments: environmentState[environment].staleReadyDeployments,
         oldestReadyMinutes: environmentState[environment].oldestReadyMinutes,
       })),
@@ -105,6 +115,10 @@ function isApprovalBlocked(deployment: DeploymentRequestEntity): boolean {
   return deployment.status === DeploymentStatus.Pending && readApprovalStatus(deployment) === 'approved';
 }
 
+function isExpiredApproval(deployment: DeploymentRequestEntity): boolean {
+  return deployment.status === DeploymentStatus.Pending && readApprovalStatus(deployment) === 'expired';
+}
+
 function readReadyMinutes(deployment: DeploymentRequestEntity, now: Date): number {
   if (!deployment.lastTransitionAt) {
     return 0;
@@ -122,6 +136,10 @@ function readReadyMinutes(deployment: DeploymentRequestEntity, now: Date): numbe
 function classifyBacklogBucket(deployment: DeploymentRequestEntity, now: Date): string {
   if (isApprovalBlocked(deployment)) {
     return 'awaiting-worker-claim';
+  }
+
+  if (isExpiredApproval(deployment)) {
+    return 'expired-approval';
   }
 
   if (deployment.status === DeploymentStatus.Broadcasting) {

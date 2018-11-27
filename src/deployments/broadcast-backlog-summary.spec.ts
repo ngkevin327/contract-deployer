@@ -32,19 +32,29 @@ describe('buildBroadcastBacklogSummary', () => {
               approvalStatus: 'approved',
             },
           },
-          {
-            id: 'dep-4',
-            environment: 'staging',
-            status: 'broadcasting',
-            lastTransitionAt: new Date('2018-11-14T16:58:00.000Z'),
-            metadata: {},
+        {
+          id: 'dep-4',
+          environment: 'staging',
+          status: 'broadcasting',
+          lastTransitionAt: new Date('2018-11-14T16:58:00.000Z'),
+          metadata: {},
+        },
+        {
+          id: 'dep-5',
+          environment: 'staging',
+          status: 'pending',
+          lastTransitionAt: new Date('2018-11-14T16:10:00.000Z'),
+          metadata: {
+            approvalStatus: 'expired',
           },
-        ] as any,
-        now,
-      ),
+        },
+      ] as any,
+      now,
+    ),
     ).toEqual({
       queuedDeployments: 3,
       blockedApprovals: 1,
+      expiredApprovals: 1,
       staleReadyDeployments: 1,
       inflightBroadcasts: 1,
       byEnvironment: [
@@ -52,6 +62,7 @@ describe('buildBroadcastBacklogSummary', () => {
           environment: 'production',
           queuedDeployments: 2,
           blockedApprovals: 0,
+          expiredApprovals: 0,
           staleReadyDeployments: 1,
           oldestReadyMinutes: 40,
         },
@@ -59,6 +70,7 @@ describe('buildBroadcastBacklogSummary', () => {
           environment: 'staging',
           queuedDeployments: 1,
           blockedApprovals: 1,
+          expiredApprovals: 1,
           staleReadyDeployments: 1,
           oldestReadyMinutes: 30,
         },
@@ -66,6 +78,11 @@ describe('buildBroadcastBacklogSummary', () => {
       buckets: [
         {
           bucket: 'awaiting-worker-claim',
+          deploymentCount: 1,
+          statuses: ['pending'],
+        },
+        {
+          bucket: 'expired-approval',
           deploymentCount: 1,
           statuses: ['pending'],
         },
@@ -107,6 +124,7 @@ describe('buildBroadcastBacklogSummary', () => {
     ).toEqual({
       queuedDeployments: 1,
       blockedApprovals: 0,
+      expiredApprovals: 0,
       staleReadyDeployments: 0,
       inflightBroadcasts: 0,
       byEnvironment: [
@@ -114,6 +132,7 @@ describe('buildBroadcastBacklogSummary', () => {
           environment: 'production',
           queuedDeployments: 1,
           blockedApprovals: 0,
+          expiredApprovals: 0,
           staleReadyDeployments: 0,
           oldestReadyMinutes: 3,
         },
@@ -128,12 +147,54 @@ describe('buildBroadcastBacklogSummary', () => {
     });
   });
 
-  it('returns outside-backlog buckets for unrelated statuses', () => {
+  it('tracks pending rows whose approval window already expired', () => {
     expect(
       buildBroadcastBacklogSummary(
         [
           {
             id: 'dep-20',
+            environment: 'sandbox',
+            status: 'pending',
+            lastTransitionAt: new Date('2018-11-14T16:00:00.000Z'),
+            metadata: {
+              approvalStatus: 'expired',
+            },
+          },
+        ] as any,
+        now,
+      ),
+    ).toEqual({
+      queuedDeployments: 0,
+      blockedApprovals: 0,
+      expiredApprovals: 1,
+      staleReadyDeployments: 0,
+      inflightBroadcasts: 0,
+      byEnvironment: [
+        {
+          environment: 'sandbox',
+          queuedDeployments: 0,
+          blockedApprovals: 0,
+          expiredApprovals: 1,
+          staleReadyDeployments: 0,
+          oldestReadyMinutes: 0,
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'expired-approval',
+          deploymentCount: 1,
+          statuses: ['pending'],
+        },
+      ],
+    });
+  });
+
+  it('returns outside-backlog buckets for unrelated statuses', () => {
+    expect(
+      buildBroadcastBacklogSummary(
+        [
+          {
+            id: 'dep-21',
             environment: 'sandbox',
             status: 'failed',
             lastTransitionAt: new Date('2018-11-14T16:00:00.000Z'),
@@ -147,6 +208,7 @@ describe('buildBroadcastBacklogSummary', () => {
     ).toEqual({
       queuedDeployments: 0,
       blockedApprovals: 0,
+      expiredApprovals: 0,
       staleReadyDeployments: 0,
       inflightBroadcasts: 0,
       byEnvironment: [],

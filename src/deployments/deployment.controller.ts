@@ -215,6 +215,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('broadcast-backlog')
+  broadcastBacklog(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getBroadcastBacklogSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
