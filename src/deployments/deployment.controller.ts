@@ -6,6 +6,8 @@ import { DeploymentOrchestrator } from './deployment-orchestrator';
 import { normalizeListDeploymentsQuery } from './deployment-query-normalizer';
 import { DeploymentService } from './deployment.service';
 import { StaleDeploymentRecovery } from './stale-deployment-recovery';
+import { DeploymentWorker } from './deployment-worker';
+import { buildWorkerDrainSummary } from './worker-drain-summary';
 
 @Controller('deployments')
 export class DeploymentController {
@@ -14,6 +16,7 @@ export class DeploymentController {
     private readonly deploymentAuditService: DeploymentAuditService,
     private readonly deploymentOrchestrator: DeploymentOrchestrator,
     private readonly staleDeploymentRecovery: StaleDeploymentRecovery,
+    private readonly deploymentWorker: DeploymentWorker,
   ) {}
 
   @Post()
@@ -220,6 +223,11 @@ export class DeploymentController {
     return this.deploymentService.getBroadcastBacklogSummary(
       normalizeListDeploymentsQuery(query),
     );
+  }
+
+  @Get('worker-drain')
+  async workerDrain() {
+    return buildWorkerDrainSummary(await this.deploymentWorker.inspectDrainQueue());
   }
 
   @Post(':id/approve/:approvedBy')
