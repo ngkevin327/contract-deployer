@@ -36,7 +36,9 @@ describe('buildQueueSaturationSummary', () => {
       readyDeployments: 1,
       broadcastingDeployments: 1,
       validatingDeployments: 0,
+      confirmingDeployments: 1,
       overloadedEnvironments: 0,
+      watchEnvironments: 0,
       byEnvironment: [
         {
           environment: 'production',
@@ -45,6 +47,7 @@ describe('buildQueueSaturationSummary', () => {
           readyDeployments: 1,
           broadcastingDeployments: 1,
           validatingDeployments: 0,
+          confirmingDeployments: 0,
           utilization: 67,
           saturation: 'busy',
         },
@@ -55,6 +58,7 @@ describe('buildQueueSaturationSummary', () => {
           readyDeployments: 0,
           broadcastingDeployments: 0,
           validatingDeployments: 0,
+          confirmingDeployments: 1,
           utilization: 0,
           saturation: 'steady',
         },
@@ -134,7 +138,9 @@ describe('buildQueueSaturationSummary', () => {
       readyDeployments: 1,
       broadcastingDeployments: 1,
       validatingDeployments: 2,
+      confirmingDeployments: 0,
       overloadedEnvironments: 1,
+      watchEnvironments: 0,
       byEnvironment: [
         {
           environment: 'production',
@@ -143,6 +149,7 @@ describe('buildQueueSaturationSummary', () => {
           readyDeployments: 1,
           broadcastingDeployments: 1,
           validatingDeployments: 0,
+          confirmingDeployments: 0,
           utilization: 40,
           saturation: 'overloaded',
         },
@@ -153,6 +160,7 @@ describe('buildQueueSaturationSummary', () => {
           readyDeployments: 0,
           broadcastingDeployments: 0,
           validatingDeployments: 2,
+          confirmingDeployments: 0,
           utilization: 0,
           saturation: 'busy',
         },
@@ -177,6 +185,52 @@ describe('buildQueueSaturationSummary', () => {
           bucket: 'validating',
           deploymentCount: 2,
           environments: ['staging'],
+        },
+      ],
+    });
+  });
+
+  it('marks environments for watch when confirmation work accumulates', () => {
+    expect(
+      buildQueueSaturationSummary([
+        {
+          id: 'dep-20',
+          environment: 'production',
+          status: 'confirming',
+        },
+        {
+          id: 'dep-21',
+          environment: 'production',
+          status: 'confirming',
+        },
+      ] as any),
+    ).toEqual({
+      activeDeployments: 2,
+      pendingDeployments: 0,
+      readyDeployments: 0,
+      broadcastingDeployments: 0,
+      validatingDeployments: 0,
+      confirmingDeployments: 2,
+      overloadedEnvironments: 0,
+      watchEnvironments: 1,
+      byEnvironment: [
+        {
+          environment: 'production',
+          activeDeployments: 2,
+          pendingDeployments: 0,
+          readyDeployments: 0,
+          broadcastingDeployments: 0,
+          validatingDeployments: 0,
+          confirmingDeployments: 2,
+          utilization: 0,
+          saturation: 'watch',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'executing',
+          deploymentCount: 2,
+          environments: ['production'],
         },
       ],
     });

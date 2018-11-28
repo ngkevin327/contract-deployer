@@ -230,6 +230,13 @@ export class DeploymentController {
     return buildWorkerDrainSummary(await this.deploymentWorker.inspectDrainQueue());
   }
 
+  @Get('queue-saturation')
+  queueSaturation(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getQueueSaturationSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

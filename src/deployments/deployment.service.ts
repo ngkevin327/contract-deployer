@@ -66,6 +66,10 @@ import {
   BroadcastBacklogSummary,
   buildBroadcastBacklogSummary,
 } from './broadcast-backlog-summary';
+import {
+  buildQueueSaturationSummary,
+  QueueSaturationSummary,
+} from './queue-saturation-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -415,6 +419,17 @@ export class DeploymentService {
     });
 
     return buildBroadcastBacklogSummary(deployments);
+  }
+
+  async getQueueSaturationSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<QueueSaturationSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildQueueSaturationSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

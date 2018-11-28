@@ -245,3 +245,17 @@ incident review, release handoff, and day-to-day queue inspection.
 - Did the summary distinguish worker-claim delay from expired approval delay?
 - Did the responder record which environment carried the critical attention level?
 - Did the team compare backlog attention against worker drain before changing concurrency?
+
+## Queue saturation triage
+
+- Start with `GET /deployments/queue-saturation` when operators need to tell throughput pressure from outright failure pressure.
+- `overloadedEnvironments` means pending or queueing work is already above the normal comfort zone for at least one environment.
+- `watchEnvironments` means the queue is not overloaded yet, but confirmations are stacking up enough to deserve a follow-up check.
+- A `watch` saturation should push responders toward confirmation and finality checks before they increase worker concurrency.
+- If `overloaded` rises together with backlog attention, the service is falling behind at intake rather than only at chain confirmation.
+
+## Queue saturation handoff notes
+
+- Record the environment count that is `overloaded` versus merely `watch` so later responders know whether the queue was still absorbable.
+- If one environment is overloaded while another is only watch, note that explicitly instead of summarizing both as "busy."
+- Compare queue saturation against worker drain before concluding that the worker is the bottleneck.
