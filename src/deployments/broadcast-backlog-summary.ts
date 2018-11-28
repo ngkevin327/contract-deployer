@@ -7,6 +7,7 @@ export interface BroadcastBacklogSummary {
   expiredApprovals: number;
   staleReadyDeployments: number;
   inflightBroadcasts: number;
+  attentionEnvironments: number;
   byEnvironment: Array<{
     environment: string;
     queuedDeployments: number;
@@ -14,6 +15,7 @@ export interface BroadcastBacklogSummary {
     expiredApprovals: number;
     staleReadyDeployments: number;
     oldestReadyMinutes: number;
+    attentionLevel: string;
   }>;
   buckets: Array<{
     bucket: string;
@@ -87,16 +89,24 @@ export function buildBroadcastBacklogSummary(
     expiredApprovals: deployments.filter((deployment) => isExpiredApproval(deployment)).length,
     staleReadyDeployments: queuedDeployments.filter((deployment) => readReadyMinutes(deployment, now) >= 20).length,
     inflightBroadcasts: deployments.filter((deployment) => deployment.status === DeploymentStatus.Broadcasting).length,
+    attentionEnvironments: Object.keys(environmentState).filter((environment) => {
+      return classifyEnvironmentAttention(environmentState[environment]) !== 'steady';
+    }).length,
     byEnvironment: Object.keys(environmentState)
       .sort()
-      .map((environment) => ({
-        environment,
-        queuedDeployments: environmentState[environment].queuedDeployments,
-        blockedApprovals: environmentState[environment].blockedApprovals,
-        expiredApprovals: environmentState[environment].expiredApprovals,
-        staleReadyDeployments: environmentState[environment].staleReadyDeployments,
-        oldestReadyMinutes: environmentState[environment].oldestReadyMinutes,
-      })),
+      .map((environment) => {
+        const state = environmentState[environment];
+
+        return {
+          environment,
+          queuedDeployments: state.queuedDeployments,
+          blockedApprovals: state.blockedApprovals,
+          expiredApprovals: state.expiredApprovals,
+          staleReadyDeployments: state.staleReadyDeployments,
+          oldestReadyMinutes: state.oldestReadyMinutes,
+          attentionLevel: classifyEnvironmentAttention(state),
+        };
+      }),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
@@ -165,4 +175,22 @@ function classifyBacklogBucket(deployment: DeploymentRequestEntity, now: Date): 
   }
 
   return 'fresh';
+}
+
+function classifyEnvironmentAttention(state: {
+  queuedDeployments: number;
+  blockedApprovals: number;
+  expiredApprovals: number;
+  staleReadyDeployments: number;
+  oldestReadyMinutes: number;
+}): string {
+  if (state.expiredApprovals > 0 || state.staleReadyDeployments >= 2) {
+    return 'critical';
+  }
+
+  if (state.blockedApprovals > 0 || state.oldestReadyMinutes >= 15) {
+    return 'watch';
+  }
+
+  return 'steady';
 }

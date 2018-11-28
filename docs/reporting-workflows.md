@@ -217,3 +217,31 @@ incident review, release handoff, and day-to-day queue inspection.
 ## Guardrail
 
 - Do not rotate signer configuration based on drift alone without comparing request inputs first.
+
+## Broadcast backlog triage
+
+- Start with `GET /deployments/broadcast-backlog` when the queue looks healthy on paper but ready work is not leaving the service.
+- Treat `attentionEnvironments` as the count of environments that need explicit operator review, not as a direct measure of worker saturation.
+- `watch` means the environment has one clear warning signal, usually an old ready row or an approval-cleared row waiting on a worker claim.
+- `critical` means the environment already has expired approvals or multiple stale ready rows; shift attention there before tuning concurrency.
+- `expired-approval` buckets belong to release coordination, while `stale` buckets usually belong to worker or Redis investigation.
+
+## Broadcast backlog operator sequence
+
+1. Pull `GET /deployments/broadcast-backlog?environment=production`.
+2. Review `attentionEnvironments` before drilling into one contract or release.
+3. If the environment is `critical`, compare `expiredApprovals` against `approval-queue` before retrying anything.
+4. If `watch` is driven by old ready rows, compare the same filter set against worker drain and queue saturation before adding workers.
+5. Only open individual requests once the bucket distribution says whether the delay is approval, worker-claim, or stale ready time.
+
+## Broadcast backlog handoff notes
+
+- Record the environment and `attentionLevel` in handoff notes so the next engineer knows whether the backlog was merely visible or already urgent.
+- If `oldestReadyMinutes` keeps growing while `inflightBroadcasts` stays flat, call out worker availability rather than chain health.
+- If the backlog is approval-driven, note whether those rows were already approved or already expired; the follow-up action is different.
+
+## Broadcast backlog review prompts
+
+- Did the summary distinguish worker-claim delay from expired approval delay?
+- Did the responder record which environment carried the critical attention level?
+- Did the team compare backlog attention against worker drain before changing concurrency?

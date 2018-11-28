@@ -57,6 +57,7 @@ describe('buildBroadcastBacklogSummary', () => {
       expiredApprovals: 1,
       staleReadyDeployments: 1,
       inflightBroadcasts: 1,
+      attentionEnvironments: 1,
       byEnvironment: [
         {
           environment: 'production',
@@ -65,6 +66,7 @@ describe('buildBroadcastBacklogSummary', () => {
           expiredApprovals: 0,
           staleReadyDeployments: 1,
           oldestReadyMinutes: 40,
+          attentionLevel: 'watch',
         },
         {
           environment: 'staging',
@@ -73,6 +75,7 @@ describe('buildBroadcastBacklogSummary', () => {
           expiredApprovals: 1,
           staleReadyDeployments: 1,
           oldestReadyMinutes: 30,
+          attentionLevel: 'critical',
         },
       ],
       buckets: [
@@ -127,6 +130,7 @@ describe('buildBroadcastBacklogSummary', () => {
       expiredApprovals: 0,
       staleReadyDeployments: 0,
       inflightBroadcasts: 0,
+      attentionEnvironments: 0,
       byEnvironment: [
         {
           environment: 'production',
@@ -135,6 +139,7 @@ describe('buildBroadcastBacklogSummary', () => {
           expiredApprovals: 0,
           staleReadyDeployments: 0,
           oldestReadyMinutes: 3,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -169,6 +174,7 @@ describe('buildBroadcastBacklogSummary', () => {
       expiredApprovals: 1,
       staleReadyDeployments: 0,
       inflightBroadcasts: 0,
+      attentionEnvironments: 1,
       byEnvironment: [
         {
           environment: 'sandbox',
@@ -177,6 +183,7 @@ describe('buildBroadcastBacklogSummary', () => {
           expiredApprovals: 1,
           staleReadyDeployments: 0,
           oldestReadyMinutes: 0,
+          attentionLevel: 'critical',
         },
       ],
       buckets: [
@@ -211,12 +218,62 @@ describe('buildBroadcastBacklogSummary', () => {
       expiredApprovals: 0,
       staleReadyDeployments: 0,
       inflightBroadcasts: 0,
+      attentionEnvironments: 0,
       byEnvironment: [],
       buckets: [
         {
           bucket: 'outside-backlog',
           deploymentCount: 1,
           statuses: ['failed'],
+        },
+      ],
+    });
+  });
+
+  it('treats repeated stale ready work as critical even without approval issues', () => {
+    expect(
+      buildBroadcastBacklogSummary(
+        [
+          {
+            id: 'dep-30',
+            environment: 'production',
+            status: 'ready',
+            lastTransitionAt: new Date('2018-11-14T16:32:00.000Z'),
+            metadata: {},
+          },
+          {
+            id: 'dep-31',
+            environment: 'production',
+            status: 'ready',
+            lastTransitionAt: new Date('2018-11-14T16:34:00.000Z'),
+            metadata: {},
+          },
+        ] as any,
+        now,
+      ),
+    ).toEqual({
+      queuedDeployments: 2,
+      blockedApprovals: 0,
+      expiredApprovals: 0,
+      staleReadyDeployments: 2,
+      inflightBroadcasts: 0,
+      attentionEnvironments: 1,
+      byEnvironment: [
+        {
+          environment: 'production',
+          queuedDeployments: 2,
+          blockedApprovals: 0,
+          expiredApprovals: 0,
+          staleReadyDeployments: 2,
+          oldestReadyMinutes: 28,
+          attentionLevel: 'critical',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'stale',
+          deploymentCount: 2,
+          statuses: ['ready'],
         },
       ],
     });
