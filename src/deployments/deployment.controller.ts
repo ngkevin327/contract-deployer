@@ -237,6 +237,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('finality-lag')
+  finalityLag(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getFinalityLagSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

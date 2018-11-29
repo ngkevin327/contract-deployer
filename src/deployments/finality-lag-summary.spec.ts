@@ -39,24 +39,30 @@ describe('buildFinalityLagSummary', () => {
       ),
     ).toEqual({
       confirmingDeployments: 3,
+      delayedConfirmations: 1,
       laggingConfirmations: 2,
       averageConfirmationMinutes: 20,
       stalePhaseRows: 1,
       unknownConfirmationStarts: 0,
+      attentionNetworks: 2,
       byNetwork: [
         {
           network: 'mainnet',
           deploymentCount: 2,
+          delayedConfirmations: 1,
           laggingConfirmations: 1,
           averageConfirmationMinutes: 15,
           unknownConfirmationStarts: 0,
+          attentionLevel: 'critical',
         },
         {
           network: 'rinkeby',
           deploymentCount: 1,
+          delayedConfirmations: 0,
           laggingConfirmations: 1,
           averageConfirmationMinutes: 30,
           unknownConfirmationStarts: 0,
+          attentionLevel: 'critical',
         },
       ],
       buckets: [
@@ -94,10 +100,12 @@ describe('buildFinalityLagSummary', () => {
       ),
     ).toEqual({
       confirmingDeployments: 0,
+      delayedConfirmations: 0,
       laggingConfirmations: 0,
       averageConfirmationMinutes: 0,
       stalePhaseRows: 0,
       unknownConfirmationStarts: 0,
+      attentionNetworks: 0,
       byNetwork: [],
       buckets: [
         {
@@ -135,17 +143,21 @@ describe('buildFinalityLagSummary', () => {
       ),
     ).toEqual({
       confirmingDeployments: 2,
+      delayedConfirmations: 0,
       laggingConfirmations: 0,
       averageConfirmationMinutes: 4,
       stalePhaseRows: 0,
       unknownConfirmationStarts: 1,
+      attentionNetworks: 1,
       byNetwork: [
         {
           network: 'mainnet',
           deploymentCount: 2,
+          delayedConfirmations: 0,
           laggingConfirmations: 0,
           averageConfirmationMinutes: 4,
           unknownConfirmationStarts: 1,
+          attentionLevel: 'critical',
         },
       ],
       buckets: [
@@ -181,17 +193,21 @@ describe('buildFinalityLagSummary', () => {
       ),
     ).toEqual({
       confirmingDeployments: 1,
+      delayedConfirmations: 0,
       laggingConfirmations: 0,
       averageConfirmationMinutes: 0,
       stalePhaseRows: 0,
       unknownConfirmationStarts: 0,
+      attentionNetworks: 0,
       byNetwork: [
         {
           network: 'mainnet',
           deploymentCount: 1,
+          delayedConfirmations: 0,
           laggingConfirmations: 0,
           averageConfirmationMinutes: 0,
           unknownConfirmationStarts: 0,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -199,6 +215,51 @@ describe('buildFinalityLagSummary', () => {
           bucket: 'fresh',
           deploymentCount: 1,
           networks: ['mainnet'],
+        },
+      ],
+    });
+  });
+
+  it('marks networks for watch before they become outright lagging', () => {
+    expect(
+      buildFinalityLagSummary(
+        [
+          {
+            id: 'dep-40',
+            network: 'goerli',
+            status: 'confirming',
+            metadata: {
+              confirmationStartedAt: '2018-11-20T17:52:00.000Z',
+              phase: 'confirming',
+            },
+          },
+        ] as any,
+        now,
+      ),
+    ).toEqual({
+      confirmingDeployments: 1,
+      delayedConfirmations: 1,
+      laggingConfirmations: 0,
+      averageConfirmationMinutes: 8,
+      stalePhaseRows: 0,
+      unknownConfirmationStarts: 0,
+      attentionNetworks: 1,
+      byNetwork: [
+        {
+          network: 'goerli',
+          deploymentCount: 1,
+          delayedConfirmations: 1,
+          laggingConfirmations: 0,
+          averageConfirmationMinutes: 8,
+          unknownConfirmationStarts: 0,
+          attentionLevel: 'watch',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'steady',
+          deploymentCount: 1,
+          networks: ['goerli'],
         },
       ],
     });

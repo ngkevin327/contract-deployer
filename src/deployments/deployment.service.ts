@@ -70,6 +70,10 @@ import {
   buildQueueSaturationSummary,
   QueueSaturationSummary,
 } from './queue-saturation-summary';
+import {
+  buildFinalityLagSummary,
+  FinalityLagSummary,
+} from './finality-lag-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -430,6 +434,15 @@ export class DeploymentService {
     });
 
     return buildQueueSaturationSummary(deployments);
+  }
+
+  async getFinalityLagSummary(query: ListDeploymentsQuery = {}): Promise<FinalityLagSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildFinalityLagSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

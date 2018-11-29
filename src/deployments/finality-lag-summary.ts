@@ -3,16 +3,20 @@ import { readConfirmationStartedAt, readPhase } from './deployment-metadata';
 
 export interface FinalityLagSummary {
   confirmingDeployments: number;
+  delayedConfirmations: number;
   laggingConfirmations: number;
   averageConfirmationMinutes: number;
   stalePhaseRows: number;
   unknownConfirmationStarts: number;
+  attentionNetworks: number;
   byNetwork: Array<{
     network: string;
     deploymentCount: number;
+    delayedConfirmations: number;
     laggingConfirmations: number;
     averageConfirmationMinutes: number;
     unknownConfirmationStarts: number;
+    attentionLevel: string;
   }>;
   buckets: Array<{
     bucket: string;
@@ -31,6 +35,7 @@ export function buildFinalityLagSummary(
       string,
       {
         deploymentCount: number;
+        delayedConfirmations: number;
         laggingConfirmations: number;
         confirmationMinutes: number[];
         unknownConfirmationStarts: number;
@@ -39,6 +44,7 @@ export function buildFinalityLagSummary(
   >((memo, deployment) => {
     const current = memo[deployment.network] || {
       deploymentCount: 0,
+      delayedConfirmations: 0,
       laggingConfirmations: 0,
       confirmationMinutes: [],
       unknownConfirmationStarts: 0,
@@ -53,6 +59,10 @@ export function buildFinalityLagSummary(
 
     if (confirmationMinutes !== null && confirmationMinutes >= 15) {
       current.laggingConfirmations += 1;
+    }
+
+    if (confirmationMinutes !== null && confirmationMinutes >= 5 && confirmationMinutes < 15) {
+      current.delayedConfirmations += 1;
     }
 
     if (confirmationMinutes === null) {
@@ -79,6 +89,10 @@ export function buildFinalityLagSummary(
 
   return {
     confirmingDeployments: confirmingDeployments.length,
+    delayedConfirmations: confirmingDeployments.filter((deployment) => {
+      const minutes = readConfirmationMinutes(deployment, now);
+      return minutes !== null && minutes >= 5 && minutes < 15;
+    }).length,
     laggingConfirmations: confirmingDeployments.filter((deployment) => {
       const minutes = readConfirmationMinutes(deployment, now);
       return minutes !== null && minutes >= 15;
@@ -94,15 +108,24 @@ export function buildFinalityLagSummary(
     unknownConfirmationStarts: confirmingDeployments.filter((deployment) => {
       return readConfirmationMinutes(deployment, now) === null;
     }).length,
+    attentionNetworks: Object.keys(networkState).filter((network) => {
+      return classifyNetworkAttention(networkState[network]) !== 'steady';
+    }).length,
     byNetwork: Object.keys(networkState)
       .sort()
-      .map((network) => ({
-        network,
-        deploymentCount: networkState[network].deploymentCount,
-        laggingConfirmations: networkState[network].laggingConfirmations,
-        averageConfirmationMinutes: average(networkState[network].confirmationMinutes),
-        unknownConfirmationStarts: networkState[network].unknownConfirmationStarts,
-      })),
+      .map((network) => {
+        const state = networkState[network];
+
+        return {
+          network,
+          deploymentCount: state.deploymentCount,
+          delayedConfirmations: state.delayedConfirmations,
+          laggingConfirmations: state.laggingConfirmations,
+          averageConfirmationMinutes: average(state.confirmationMinutes),
+          unknownConfirmationStarts: state.unknownConfirmationStarts,
+          attentionLevel: classifyNetworkAttention(state),
+        };
+      }),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
@@ -161,4 +184,22 @@ function average(values: number[]): number {
   }
 
   return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+}
+
+function classifyNetworkAttention(state: {
+  deploymentCount: number;
+  delayedConfirmations: number;
+  laggingConfirmations: number;
+  confirmationMinutes: number[];
+  unknownConfirmationStarts: number;
+}): string {
+  if (state.laggingConfirmations > 0 || state.unknownConfirmationStarts > 0) {
+    return 'critical';
+  }
+
+  if (state.delayedConfirmations > 0) {
+    return 'watch';
+  }
+
+  return 'steady';
 }

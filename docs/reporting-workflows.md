@@ -259,3 +259,16 @@ incident review, release handoff, and day-to-day queue inspection.
 - Record the environment count that is `overloaded` versus merely `watch` so later responders know whether the queue was still absorbable.
 - If one environment is overloaded while another is only watch, note that explicitly instead of summarizing both as "busy."
 - Compare queue saturation against worker drain before concluding that the worker is the bottleneck.
+
+## Finality lag triage
+
+- Start with `GET /deployments/finality-lag` when queue pressure is modest but confirmations are not clearing at the expected rate.
+- `delayedConfirmations` is the early warning bucket; it should trigger a quick network check before responders call the situation a chain incident.
+- `attentionNetworks` counts networks that need review because they are delayed, lagging, or missing confirmation timestamps.
+- Treat unknown confirmation starts as a critical instrumentation problem during an incident because they hide whether the lag is real or only apparent.
+
+## Finality lag handoff notes
+
+- Record the exact network that carried the critical attention level.
+- Note whether the issue was delayed, lagging, or missing confirmation timestamps so the next responder knows whether to inspect RPC health or instrumentation first.
+- Compare finality lag against queue saturation before blaming intake pressure for slow completion.
