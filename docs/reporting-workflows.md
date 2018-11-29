@@ -272,3 +272,103 @@ incident review, release handoff, and day-to-day queue inspection.
 - Record the exact network that carried the critical attention level.
 - Note whether the issue was delayed, lagging, or missing confirmation timestamps so the next responder knows whether to inspect RPC health or instrumentation first.
 - Compare finality lag against queue saturation before blaming intake pressure for slow completion.
+
+## Worker drain triage
+
+- Start with `GET /deployments/worker-drain` when the pending queue is growing but it is unclear whether the worker can actually take more work right now.
+- Treat the summary as a pre-flight check for the worker loop, not as a durable audit record.
+- `acceptanceRate` is the fast answer to "if the worker looked right now, how much of the visible queue would it actually take?"
+- `deferredRate` is the fast answer to "how much of the visible queue is still gated by approvals or other defer conditions?"
+- `dominantDisposition=accepted` means the worker is broadly ready to keep pulling.
+- `dominantDisposition=deferred` means the queue may look full while very little is actionable.
+- `dominantDisposition=skipped` usually means the visible queue changed underneath the inspection or the selected rows are already stale.
+- `requiresIntervention=true` should trigger a second check before anyone raises worker concurrency.
+
+## Worker drain operator sequence
+
+1. Pull `GET /deployments/worker-drain`.
+2. Check whether `requested` is materially lower than expected.
+3. If the queue snapshot is tiny, compare it against `summary-rollup` or `queue-saturation` before drawing conclusions.
+4. If `deferredRate` is high, move immediately to approval and release coordination views.
+5. If `acceptanceRate` is high but queue saturation still grows, inspect worker throughput and retry behavior instead of approvals.
+6. If `skipped` is non-trivial, refresh the snapshot once before escalating because the queue may simply be changing quickly.
+7. Record the dominant disposition in the handoff so later responders understand what the worker saw at the time.
+
+## Worker drain interpretation
+
+- High `acceptanceRate` with low finality throughput usually points downstream from the worker, not at the worker.
+- High `deferredRate` with low failure counts usually means the service is waiting on humans or policy, not infrastructure.
+- High `skipped` means the inspection view may have raced against another worker or status transition.
+- `requested=0` is not healthy by itself; it only means the worker did not see pending rows in the current slice.
+- A drain view dominated by `deferred` should not trigger retry tuning.
+- A drain view dominated by `accepted` should not trigger approval escalation.
+
+## Worker drain escalation phrasing
+
+- "Worker is clear to drain" should include the current `acceptanceRate`.
+- "Worker is mostly blocked" should include the current `deferredRate`.
+- "Worker snapshot is unstable" should include the `skipped` count and whether a second sample matched it.
+- Avoid saying "worker unhealthy" unless the drain view and the worker logs point to the same conclusion.
+
+## Worker drain handoff notes
+
+- Record the exact time of the snapshot because drain output is intentionally ephemeral.
+- Include the queue filter assumptions if the team restricted the visible work before sampling the drain.
+- If `requiresIntervention` is true, note whether the team chose approval follow-up, concurrency review, or no action.
+- If the follow-up proved the drain view misleading, say so explicitly so the next engineer does not over-trust one sample.
+
+## Worker drain review prompts
+
+- Did the responder use worker drain to separate actionable queue from blocked queue?
+- Did the handoff capture the dominant disposition instead of only pasting raw counts?
+- Did the team compare the drain view against queue saturation before touching concurrency?
+
+## Worker drain anti-patterns
+
+- Do not treat one drain sample as proof of sustained worker health.
+- Do not increase worker concurrency only because `requested` is high; first confirm `acceptanceRate` remains high too.
+- Do not route a deferred queue to infrastructure owners without checking approval and policy summaries.
+- Do not dismiss skipped rows as noise if they appear repeatedly across samples.
+
+## Cross-checking worker drain with backlog
+
+- `broadcast-backlog.attentionEnvironments > 0` plus `worker-drain.acceptanceRate` high usually means the worker can pull but something later in the path is slow.
+- `broadcast-backlog.attentionEnvironments > 0` plus `worker-drain.deferredRate` high usually means the backlog is approval-shaped, not worker-shaped.
+- `broadcast-backlog` showing mostly `awaiting-worker-claim` while worker drain shows mostly `accepted` can mean the queue changed between reads; refresh before escalating.
+- `broadcast-backlog` showing mostly `stale` while worker drain shows `requested=0` usually means operators are looking at different slices.
+
+## Cross-checking worker drain with queue saturation
+
+- High `queue-saturation.overloadedEnvironments` with low `worker-drain.acceptanceRate` suggests the service is surfacing more pending work than the worker can truly act on.
+- High `queue-saturation.watchEnvironments` with high `worker-drain.acceptanceRate` suggests the queue is fine but confirmations are backing up.
+- If both views show stress, note which one moved first in the incident timeline.
+
+## Suggested worker drain note template
+
+- Snapshot time:
+- Requested rows seen:
+- Acceptance rate:
+- Deferred rate:
+- Dominant disposition:
+- Immediate follow-up:
+- Cross-check used:
+- Final interpretation:
+
+## Example worker drain readings
+
+- `requested=5`, `acceptanceRate=80`, `deferredRate=0`:
+  The worker likely has actionable work and approvals are not the blocker for this slice.
+- `requested=5`, `acceptanceRate=20`, `deferredRate=60`:
+  Most visible work is not ready to move; focus on approval and policy views first.
+- `requested=2`, `acceptanceRate=0`, `deferredRate=0`, `skipped=2`:
+  The sampled queue shifted underneath inspection or another worker already touched the same rows.
+- `requested=0`:
+  Confirm whether the queue truly drained or whether the filter set missed the active work.
+
+## Questions to ask before changing worker settings
+
+- Is the worker actually blocked, or is the queue dominated by deferred work?
+- Does queue saturation show overload, watch, or neither for the same environment?
+- Did finality lag move before or after the drain summary stopped accepting work?
+- Are operators comparing the same environment and release slice across all summaries?
+- Did the team capture a second sample before calling the worker healthy or unhealthy?
