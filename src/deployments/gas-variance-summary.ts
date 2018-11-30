@@ -1,0 +1,145 @@
+import {
+  readGasBudgetSource,
+  readRequestedGasPrice,
+} from './deployment-metadata';
+import { DeploymentRequestEntity } from './deployment-request.entity';
+
+export interface GasVarianceSummary {
+  deploymentsWithGas: number;
+  deploymentsWithOverrides: number;
+  estimatedGasDeployments: number;
+  elevatedGasDeployments: number;
+  averageGasPriceGwei: number;
+  byNetwork: Array<{
+    network: string;
+    deploymentCount: number;
+    overrideCount: number;
+    elevatedGasDeployments: number;
+    averageGasPriceGwei: number;
+  }>;
+  bySource: Array<{
+    source: string;
+    deploymentCount: number;
+    networks: string[];
+  }>;
+}
+
+export function buildGasVarianceSummary(
+  deployments: DeploymentRequestEntity[],
+): GasVarianceSummary {
+  const deploymentsWithGas = deployments.filter((deployment) => parseGwei(deployment.gasPrice) !== null);
+  const networkState = deploymentsWithGas.reduce<
+    Record<
+      string,
+      {
+        deploymentCount: number;
+        overrideCount: number;
+        elevatedGasDeployments: number;
+        gasPrices: number[];
+      }
+    >
+  >((memo, deployment) => {
+    const current = memo[deployment.network] || {
+      deploymentCount: 0,
+      overrideCount: 0,
+      elevatedGasDeployments: 0,
+      gasPrices: [],
+    };
+    const gasPrice = parseGwei(deployment.gasPrice);
+
+    current.deploymentCount += 1;
+
+    if (gasPrice !== null) {
+      current.gasPrices.push(gasPrice);
+    }
+
+    if (hasRequestedOverride(deployment)) {
+      current.overrideCount += 1;
+    }
+
+    if (isElevatedGas(deployment)) {
+      current.elevatedGasDeployments += 1;
+    }
+
+    memo[deployment.network] = current;
+    return memo;
+  }, {});
+  const sourceState = deploymentsWithGas.reduce<
+    Record<string, { deploymentCount: number; networks: Record<string, boolean> }>
+  >((memo, deployment) => {
+    const source = readGasBudgetSource(deployment) || 'unknown';
+    const current = memo[source] || {
+      deploymentCount: 0,
+      networks: {},
+    };
+
+    current.deploymentCount += 1;
+    current.networks[deployment.network] = true;
+    memo[source] = current;
+    return memo;
+  }, {});
+
+  return {
+    deploymentsWithGas: deploymentsWithGas.length,
+    deploymentsWithOverrides: deploymentsWithGas.filter((deployment) => hasRequestedOverride(deployment)).length,
+    estimatedGasDeployments: deploymentsWithGas.filter((deployment) => readGasBudgetSource(deployment) === 'estimate').length,
+    elevatedGasDeployments: deploymentsWithGas.filter((deployment) => isElevatedGas(deployment)).length,
+    averageGasPriceGwei: average(
+      deploymentsWithGas
+        .map((deployment) => parseGwei(deployment.gasPrice))
+        .filter((value) => value !== null) as number[],
+    ),
+    byNetwork: Object.keys(networkState)
+      .sort()
+      .map((network) => ({
+        network,
+        deploymentCount: networkState[network].deploymentCount,
+        overrideCount: networkState[network].overrideCount,
+        elevatedGasDeployments: networkState[network].elevatedGasDeployments,
+        averageGasPriceGwei: average(networkState[network].gasPrices),
+      })),
+    bySource: Object.keys(sourceState)
+      .sort()
+      .map((source) => ({
+        source,
+        deploymentCount: sourceState[source].deploymentCount,
+        networks: Object.keys(sourceState[source].networks).sort(),
+      })),
+  };
+}
+
+function hasRequestedOverride(deployment: DeploymentRequestEntity): boolean {
+  return readRequestedGasPrice(deployment) !== null;
+}
+
+function isElevatedGas(deployment: DeploymentRequestEntity): boolean {
+  const gasPrice = parseGwei(deployment.gasPrice);
+
+  if (gasPrice === null) {
+    return false;
+  }
+
+  return gasPrice >= 80;
+}
+
+function parseGwei(value: string | null): number | null {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isFinite(parsed)) {
+    return null;
+  }
+
+  return Math.round((parsed / 1000000000) * 10) / 10;
+}
+
+function average(values: number[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+
+  return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+}
