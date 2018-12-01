@@ -372,3 +372,103 @@ incident review, release handoff, and day-to-day queue inspection.
 - Did finality lag move before or after the drain summary stopped accepting work?
 - Are operators comparing the same environment and release slice across all summaries?
 - Did the team capture a second sample before calling the worker healthy or unhealthy?
+
+## Gas variance triage
+
+- Use gas variance reporting when deployment retries look expensive or inconsistent across networks.
+- Focus on `deploymentsWithOverrides` first; manual overrides explain surprising price spreads more often than provider turbulence does.
+- `estimatedGasDeployments` helps distinguish normal policy output from operator intervention.
+- `elevatedGasDeployments` should be reviewed together with retry and release urgency, not in isolation.
+- High average gas on mainnet with low override usage can be normal during network volatility.
+- High average gas on test networks is usually a policy or metadata problem, not a market problem.
+
+## Gas variance operator sequence
+
+1. Pull the gas variance summary for the affected environment or release.
+2. Compare override usage against recent retry activity.
+3. Check whether elevated gas is isolated to one network.
+4. If elevated gas is broad but overrides are rare, inspect estimation policy before blaming operators.
+5. If overrides dominate, capture who requested them before changing default policy.
+6. Compare the same slice against release activity so one urgent release is not mistaken for global gas drift.
+
+## Gas variance handoff notes
+
+- Record whether elevated gas came from estimation or manual override paths.
+- Note the highest-variance network explicitly.
+- If the issue was expected because of chain conditions, say that clearly so later responders do not revisit it as a bug.
+- If responders changed gas policy, capture the before and after summary values.
+
+## Gas variance review prompts
+
+- Did the team separate manual overrides from estimated gas behavior?
+- Did the handoff identify whether one network or all networks were affected?
+- Did responders compare gas variance against retry activity before changing defaults?
+
+## Nonce gap triage
+
+- Use nonce gap reporting when ready or broadcasting deployments appear stuck behind wallet sequencing.
+- `walletsWithGaps` is the fastest answer to whether the issue is localized to one signer wallet or spread more widely.
+- `blockedReadyDeployments` estimates how much ready work is still waiting behind nonce ordering.
+- `largestGap` is a coarse severity signal, not a guarantee of lost work.
+- A wallet with a gap and no blocked ready work may already be recovering on its own.
+- A wallet with contiguous nonces and several ready deployments can still be bottlenecked by broadcast throughput instead of ordering.
+
+## Nonce gap operator sequence
+
+1. Pull the nonce gap summary for the affected environment or wallet.
+2. Review `byWallet` before opening individual deployment records.
+3. If one wallet has a gap, compare its blocked ready count against worker drain and broadcast backlog.
+4. If several wallets have gaps at once, check Redis coordination and nonce lease expiration before retrying.
+5. Only recreate or release nonce state after confirming the gap does not reflect an in-flight transaction.
+
+## Nonce gap handoff notes
+
+- Record the wallet address and the first missing nonce when escalating.
+- Note whether blocked ready work exists behind the gap.
+- If the team manually cleared or recreated a lease, capture that separately from the summary so later responders understand the intervention.
+- If the gap resolved without intervention, say how quickly it cleared.
+
+## Nonce gap review prompts
+
+- Did the summary identify the specific wallet with the sequencing issue?
+- Did the team compare nonce gaps against backlog and worker views before touching state?
+- Did the handoff explain whether the gap was active, historical, or self-healed?
+
+## Gas and nonce guardrails
+
+- Do not loosen gas policy only because one urgent release used overrides.
+- Do not release nonce state purely from a summary view without checking whether the supposedly missing nonce is still in flight.
+- Do not call a queue "stuck on nonce" until worker drain and backlog views agree that ready work is waiting.
+- Do not call gas behavior "bad estimates" until override usage is ruled out.
+
+## Suggested note template for gas and nonce incidents
+
+- Environment:
+- Release or wallet scope:
+- Elevated gas count:
+- Override usage:
+- Wallets with gaps:
+- First missing nonce:
+- Related backlog signal:
+- Action taken:
+- Follow-up needed:
+
+## Example gas variance readings
+
+- High `elevatedGasDeployments` on mainnet and near-zero overrides:
+  Check network conditions and estimation policy before paging release managers.
+- High overrides on one release and one network:
+  Treat it as a release-level exception until other summaries show broader drift.
+- Flat average gas with rising retries:
+  The root cause is probably not pricing.
+
+## Example nonce gap readings
+
+- One wallet with a gap and several blocked ready deployments:
+  Treat it as a live sequencing issue and compare against Redis coordination immediately.
+- Several wallets with no blocked ready deployments:
+  The gaps may be historical or already draining; confirm before intervening.
+- No gaps but high ready backlog:
+  Focus on worker claim and broadcast flow instead of sequencing.
+- Capture whether the gap was active on the latest sample.
+- Capture whether gas overrides were operator-driven or policy-driven.
