@@ -472,3 +472,103 @@ incident review, release handoff, and day-to-day queue inspection.
   Focus on worker claim and broadcast flow instead of sequencing.
 - Capture whether the gap was active on the latest sample.
 - Capture whether gas overrides were operator-driven or policy-driven.
+
+## Signing latency triage
+
+- Use signing latency reporting when retries look normal but preparation still feels slow before broadcast.
+- Focus on `unknownSignedAt` first, because missing timing data makes every other conclusion weaker.
+- `delayedSigningDeployments` is the operator-friendly count for "how many requests spent too long waiting to be signed."
+- Compare signer latency by key before changing KMS settings; one hot signer does not mean the whole signing path is unhealthy.
+- Fast signing with slow queue movement points downstream from KMS, not at KMS.
+- Delayed signing with healthy queue movement can still be acceptable for one emergency release if the signer key is under expected load.
+
+## Signing latency operator sequence
+
+1. Pull the signing latency summary for the affected release or signer.
+2. Check whether `unknownSignedAt` is non-zero.
+3. If timing data is missing, confirm whether the gap is historical or current before escalating.
+4. If one signer dominates the delayed set, compare it against release activity and signer drift.
+5. If several signers are delayed at once, inspect KMS and request volume before changing retry behavior.
+6. Record whether the concern was slow signing, missing timing, or both.
+
+## Signing latency handoff notes
+
+- Record the signer key ID involved.
+- Note whether delays were isolated to one release or one environment.
+- If timing data was missing, say whether the team trusted older rows less than current ones.
+- If KMS was healthy and delays persisted, record which downstream view redirected the investigation.
+
+## Signing latency review prompts
+
+- Did the team separate slow signing from missing timing instrumentation?
+- Did responders compare signer latency against signer drift before escalating KMS?
+- Did the handoff capture the signer key ID and the affected release slice?
+
+## Approval handoff triage
+
+- Use approval handoff reporting when approval queues are moving, but it is unclear how quickly they are moving or who is actually clearing them.
+- `averageApprovalMinutes` is the coordination tempo signal, not a hard SLO by itself.
+- `overrideApprovals` should stay rare; a spike usually means release pressure is outrunning normal process.
+- `unknownApprovalTimes` means the process technically completed but the timeline is too weak to trust for pacing decisions.
+- Compare pending approvals against approval expiry before assuming the handoff process is healthy.
+
+## Approval handoff operator sequence
+
+1. Pull the approval handoff summary for the affected environment or release.
+2. Check whether pending work is flat, rising, or already converting into approved rows.
+3. If override approvals are rising, identify whether the same approver or release train dominates them.
+4. If timing data is weak, use queue position and expiry views rather than handoff averages.
+5. If one approver is clearing most work, note the single-person dependency before the next handoff.
+6. Compare approval handoff tempo against backlog attention to see whether queue pain is already turning into broadcast delay.
+
+## Approval handoff handoff notes
+
+- Record the primary approver and whether overrides were involved.
+- Note whether the queue was blocked on pending approvals or moving slowly through normal approvals.
+- If one release needed repeated overrides, capture that separately from the summary.
+- If the timing gap was instrumentation-only, say so explicitly.
+
+## Approval handoff review prompts
+
+- Did the team identify who was actually clearing approvals?
+- Did responders separate slow approvals from missing approval timing?
+- Did the handoff capture whether override approvals were routine or exceptional?
+
+## Combined signer and approval guardrails
+
+- Do not blame KMS for slow preparation until approval timing and queue position are ruled out.
+- Do not call approval handoff healthy simply because approvals exist; check how long they took and whether overrides dominated.
+- Do not compare approval averages across environments without checking whether one environment requires far more manual review.
+- Do not compare signer keys without matching them to the same release or environment slice first.
+
+## Suggested note template for signer and approval incidents
+
+- Environment or release scope:
+- Signer key involved:
+- Delayed signing count:
+- Missing signing timestamps:
+- Pending approvals:
+- Average approval minutes:
+- Override approvals:
+- Primary approver:
+- Next action:
+
+## Example signer latency readings
+
+- One signer delayed, no drift, and healthy queue pressure:
+  Investigate signer throughput first.
+- Several signers delayed with missing timestamps:
+  Treat it as an observability problem until KMS health says otherwise.
+- Fast signing but rising backlog:
+  Look at worker and broadcast summaries instead of KMS.
+
+## Example approval handoff readings
+
+- Low pending count but high average approval minutes:
+  The queue is moving, but too slowly for the current release pace.
+- High override count on one approver:
+  The release process is bypassing normal coordination through one person.
+- Pending approvals flat, expiry rising:
+  The handoff path is not clearing work fast enough to prevent decay.
+- Capture whether the team trusted the timing data.
+- Capture whether one approver became a release bottleneck.
