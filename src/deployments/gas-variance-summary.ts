@@ -24,6 +24,11 @@ export interface GasVarianceSummary {
     deploymentCount: number;
     networks: string[];
   }>;
+  buckets: Array<{
+    bucket: string;
+    deploymentCount: number;
+    networks: string[];
+  }>;
 }
 
 export function buildGasVarianceSummary(
@@ -80,6 +85,20 @@ export function buildGasVarianceSummary(
     memo[source] = current;
     return memo;
   }, {});
+  const bucketState = deploymentsWithGas.reduce<
+    Record<string, { deploymentCount: number; networks: Record<string, boolean> }>
+  >((memo, deployment) => {
+    const bucket = classifyGasBucket(deployment);
+    const current = memo[bucket] || {
+      deploymentCount: 0,
+      networks: {},
+    };
+
+    current.deploymentCount += 1;
+    current.networks[deployment.network] = true;
+    memo[bucket] = current;
+    return memo;
+  }, {});
 
   return {
     deploymentsWithGas: deploymentsWithGas.length,
@@ -115,6 +134,13 @@ export function buildGasVarianceSummary(
         source,
         deploymentCount: sourceState[source].deploymentCount,
         networks: Object.keys(sourceState[source].networks).sort(),
+      })),
+    buckets: Object.keys(bucketState)
+      .sort()
+      .map((bucket) => ({
+        bucket,
+        deploymentCount: bucketState[bucket].deploymentCount,
+        networks: Object.keys(bucketState[bucket].networks).sort(),
       })),
   };
 }
@@ -167,6 +193,26 @@ function classifyGasAttention(state: {
 
   if (state.overrideCount > 0 || state.elevatedGasDeployments > 0) {
     return 'watch';
+  }
+
+  return 'steady';
+}
+
+function classifyGasBucket(deployment: DeploymentRequestEntity): string {
+  if (hasRequestedOverride(deployment) && isElevatedGas(deployment)) {
+    return 'override-elevated';
+  }
+
+  if (hasRequestedOverride(deployment)) {
+    return 'override';
+  }
+
+  if (isElevatedGas(deployment)) {
+    return 'estimated-elevated';
+  }
+
+  if (readGasBudgetSource(deployment) === 'retry-tune') {
+    return 'retry-tuned';
   }
 
   return 'steady';

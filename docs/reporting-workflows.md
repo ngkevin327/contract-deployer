@@ -510,6 +510,23 @@ incident review, release handoff, and day-to-day queue inspection.
 - `attentionLevel=critical` means overrides and elevated gas are compounding on the same network; capture that explicitly before changing policy.
 - If average gas is stable but the attention level rises, focus on the shape of the outliers rather than the mean.
 
+## Gas variance bucket reading
+
+- `override-elevated` means the most expensive path is also manual; review the release decision before the default policy.
+- `override` means operators changed gas, but not necessarily into a dangerous range.
+- `estimated-elevated` means the policy or market drove high pricing without operator intervention.
+- `retry-tuned` means retries are shaping gas more than the initial estimate path.
+- `steady` means the network is present in the sample but not driving the current concern.
+
+## Gas variance review guardrails
+
+- Do not call override usage bad by default; check whether the release had an explicit urgency exception.
+- Do not call estimated gas bad by default; compare the same window against chain conditions.
+- If `override-elevated` appears on only one network, keep the remediation narrow.
+- If `retry-tuned` dominates without elevated gas, the problem may be retry churn rather than fee ceilings.
+- Capture which bucket drove the final decision.
+- Re-check the same bucket after any policy change.
+
 ## Example nonce gap readings
 
 - One wallet with a gap and several blocked ready deployments:

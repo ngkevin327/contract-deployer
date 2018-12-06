@@ -67,6 +67,23 @@ describe('buildGasVarianceSummary', () => {
           networks: ['mainnet'],
         },
       ],
+      buckets: [
+        {
+          bucket: 'override-elevated',
+          deploymentCount: 1,
+          networks: ['mainnet'],
+        },
+        {
+          bucket: 'retry-tuned',
+          deploymentCount: 1,
+          networks: ['mainnet'],
+        },
+        {
+          bucket: 'steady',
+          deploymentCount: 1,
+          networks: ['rinkeby'],
+        },
+      ],
     });
   });
 
@@ -97,6 +114,7 @@ describe('buildGasVarianceSummary', () => {
       attentionNetworks: 0,
       byNetwork: [],
       bySource: [],
+      buckets: [],
     });
   });
 
@@ -150,6 +168,18 @@ describe('buildGasVarianceSummary', () => {
           networks: ['mainnet'],
         },
       ],
+      buckets: [
+        {
+          bucket: 'override',
+          deploymentCount: 1,
+          networks: ['mainnet'],
+        },
+        {
+          bucket: 'estimated-elevated',
+          deploymentCount: 1,
+          networks: ['mainnet'],
+        },
+      ],
     });
   });
 
@@ -195,6 +225,13 @@ describe('buildGasVarianceSummary', () => {
       bySource: [
         {
           source: 'manual',
+          deploymentCount: 2,
+          networks: ['mainnet'],
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'override-elevated',
           deploymentCount: 2,
           networks: ['mainnet'],
         },
