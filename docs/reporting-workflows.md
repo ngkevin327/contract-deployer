@@ -462,6 +462,54 @@ incident review, release handoff, and day-to-day queue inspection.
 - Flat average gas with rising retries:
   The root cause is probably not pricing.
 
+## Gas variance endpoint
+
+- `GET /deployments/gas-variance` summarizes gas price spread, override usage, and source mix across a filtered deployment set.
+- Use it when release engineers suspect retries or manual overrides are inflating cost.
+- `byNetwork` shows whether the variance is isolated to one chain environment.
+- `bySource` shows whether the spread came from estimation, retry tuning, or manual override paths.
+
+## Example gas variance response
+
+```json
+{
+  "deploymentsWithGas": 4,
+  "deploymentsWithOverrides": 1,
+  "estimatedGasDeployments": 3,
+  "elevatedGasDeployments": 1,
+  "averageGasPriceGwei": 46.5,
+  "byNetwork": [
+    {
+      "network": "mainnet",
+      "deploymentCount": 2,
+      "overrideCount": 1,
+      "elevatedGasDeployments": 1,
+      "averageGasPriceGwei": 71.5
+    }
+  ],
+  "bySource": [
+    {
+      "source": "estimate",
+      "deploymentCount": 3,
+      "networks": ["mainnet", "rinkeby"]
+    }
+  ]
+}
+```
+
+## Gas variance cross-checks
+
+- Compare gas variance against retry exhaustion before raising price ceilings.
+- Compare gas variance against release activity before treating one urgent release as a policy-wide issue.
+- Compare gas variance against signer drift only if gas overrides appear to coincide with changed signing inputs.
+
+## Gas variance interpretation
+
+- `attentionNetworks=0` usually means gas spread exists but does not obviously require intervention.
+- `attentionLevel=watch` means one network already shows either override usage or elevated gas and deserves a second look.
+- `attentionLevel=critical` means overrides and elevated gas are compounding on the same network; capture that explicitly before changing policy.
+- If average gas is stable but the attention level rises, focus on the shape of the outliers rather than the mean.
+
 ## Example nonce gap readings
 
 - One wallet with a gap and several blocked ready deployments:

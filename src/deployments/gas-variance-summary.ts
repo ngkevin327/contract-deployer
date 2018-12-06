@@ -10,12 +10,14 @@ export interface GasVarianceSummary {
   estimatedGasDeployments: number;
   elevatedGasDeployments: number;
   averageGasPriceGwei: number;
+  attentionNetworks: number;
   byNetwork: Array<{
     network: string;
     deploymentCount: number;
     overrideCount: number;
     elevatedGasDeployments: number;
     averageGasPriceGwei: number;
+    attentionLevel: string;
   }>;
   bySource: Array<{
     source: string;
@@ -89,15 +91,24 @@ export function buildGasVarianceSummary(
         .map((deployment) => parseGwei(deployment.gasPrice))
         .filter((value) => value !== null) as number[],
     ),
+    attentionNetworks: Object.keys(networkState).filter((network) => {
+      const state = networkState[network];
+      return classifyGasAttention(state) !== 'steady';
+    }).length,
     byNetwork: Object.keys(networkState)
       .sort()
-      .map((network) => ({
-        network,
-        deploymentCount: networkState[network].deploymentCount,
-        overrideCount: networkState[network].overrideCount,
-        elevatedGasDeployments: networkState[network].elevatedGasDeployments,
-        averageGasPriceGwei: average(networkState[network].gasPrices),
-      })),
+      .map((network) => {
+        const state = networkState[network];
+
+        return {
+          network,
+          deploymentCount: state.deploymentCount,
+          overrideCount: state.overrideCount,
+          elevatedGasDeployments: state.elevatedGasDeployments,
+          averageGasPriceGwei: average(state.gasPrices),
+          attentionLevel: classifyGasAttention(state),
+        };
+      }),
     bySource: Object.keys(sourceState)
       .sort()
       .map((source) => ({
@@ -142,4 +153,21 @@ function average(values: number[]): number {
   }
 
   return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+}
+
+function classifyGasAttention(state: {
+  deploymentCount: number;
+  overrideCount: number;
+  elevatedGasDeployments: number;
+  gasPrices: number[];
+}): string {
+  if (state.overrideCount >= 2 || state.elevatedGasDeployments >= 2) {
+    return 'critical';
+  }
+
+  if (state.overrideCount > 0 || state.elevatedGasDeployments > 0) {
+    return 'watch';
+  }
+
+  return 'steady';
 }

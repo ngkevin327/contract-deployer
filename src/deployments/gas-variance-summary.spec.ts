@@ -36,6 +36,7 @@ describe('buildGasVarianceSummary', () => {
       estimatedGasDeployments: 2,
       elevatedGasDeployments: 1,
       averageGasPriceGwei: 49,
+      attentionNetworks: 1,
       byNetwork: [
         {
           network: 'mainnet',
@@ -43,6 +44,7 @@ describe('buildGasVarianceSummary', () => {
           overrideCount: 1,
           elevatedGasDeployments: 1,
           averageGasPriceGwei: 67.5,
+          attentionLevel: 'watch',
         },
         {
           network: 'rinkeby',
@@ -50,6 +52,7 @@ describe('buildGasVarianceSummary', () => {
           overrideCount: 0,
           elevatedGasDeployments: 0,
           averageGasPriceGwei: 12,
+          attentionLevel: 'steady',
         },
       ],
       bySource: [
@@ -91,6 +94,7 @@ describe('buildGasVarianceSummary', () => {
       estimatedGasDeployments: 0,
       elevatedGasDeployments: 0,
       averageGasPriceGwei: 0,
+      attentionNetworks: 0,
       byNetwork: [],
       bySource: [],
     });
@@ -123,6 +127,7 @@ describe('buildGasVarianceSummary', () => {
       estimatedGasDeployments: 1,
       elevatedGasDeployments: 1,
       averageGasPriceGwei: 80,
+      attentionNetworks: 1,
       byNetwork: [
         {
           network: 'mainnet',
@@ -130,6 +135,7 @@ describe('buildGasVarianceSummary', () => {
           overrideCount: 1,
           elevatedGasDeployments: 1,
           averageGasPriceGwei: 80,
+          attentionLevel: 'watch',
         },
       ],
       bySource: [
@@ -141,6 +147,55 @@ describe('buildGasVarianceSummary', () => {
         {
           source: 'manual',
           deploymentCount: 1,
+          networks: ['mainnet'],
+        },
+      ],
+    });
+  });
+
+  it('marks networks critical when elevated gas and overrides both accumulate', () => {
+    expect(
+      buildGasVarianceSummary([
+        {
+          id: 'dep-30',
+          network: 'mainnet',
+          gasPrice: '81000000000',
+          metadata: {
+            gasBudgetSource: 'manual',
+            requestedGasPrice: '81000000000',
+          },
+        },
+        {
+          id: 'dep-31',
+          network: 'mainnet',
+          gasPrice: '91000000000',
+          metadata: {
+            gasBudgetSource: 'manual',
+            requestedGasPrice: '91000000000',
+          },
+        },
+      ] as any),
+    ).toEqual({
+      deploymentsWithGas: 2,
+      deploymentsWithOverrides: 2,
+      estimatedGasDeployments: 0,
+      elevatedGasDeployments: 2,
+      averageGasPriceGwei: 86,
+      attentionNetworks: 1,
+      byNetwork: [
+        {
+          network: 'mainnet',
+          deploymentCount: 2,
+          overrideCount: 2,
+          elevatedGasDeployments: 2,
+          averageGasPriceGwei: 86,
+          attentionLevel: 'critical',
+        },
+      ],
+      bySource: [
+        {
+          source: 'manual',
+          deploymentCount: 2,
           networks: ['mainnet'],
         },
       ],

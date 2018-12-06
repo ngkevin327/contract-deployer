@@ -244,6 +244,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('gas-variance')
+  gasVariance(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getGasVarianceSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
