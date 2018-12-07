@@ -542,9 +542,34 @@ incident review, release handoff, and day-to-day queue inspection.
 
 - `GET /deployments/nonce-gaps` summarizes wallet-level nonce continuity across a filtered request set.
 - `attentionWallets` counts wallets whose sequencing state deserves follow-up.
+- `duplicateNonceWallets` counts wallets where the same reserved nonce appears more than once in the filtered set.
 - `critical` wallet attention means there is both a visible gap and ready work behind it.
 - `watch` wallet attention means the wallet is not conclusively broken yet, but the queue shape is worth watching.
 - Use `byWallet` to decide whether the follow-up belongs to one signer wallet or to broader coordination state.
+
+## Nonce gap interpretation
+
+- A duplicate nonce without a gap is still dangerous because it can mean competing work claimed the same sequencing slot.
+- `duplicateNonceWallets > 0` should trigger lease and coordination review before manual retry.
+- `watch` without gaps usually means the queue is bunching on one wallet but not yet conflicting.
+- If attention rises because of duplicates instead of gaps, capture that difference in the handoff; the remediation path is different.
+
+## Nonce gap duplicate review
+
+- Check whether the duplicate nonce sits on the same release or on unrelated releases sharing one wallet.
+- Check whether one of the rows is already confirming before assuming the duplicate is still live.
+- If the duplicate came from a retry, compare retry timing before releasing any lease state.
+- If duplicate reuse spans environments, confirm whether the wallet should have been shared at all.
+- Record whether the duplicate was active, historical, or already self-healed.
+- Re-check the same wallet after intervention.
+- Prefer narrowing the incident to one wallet before broad queue changes.
+- Capture whether the duplicate touched ready, broadcasting, or confirming rows.
+- Capture whether a retry created the duplicate.
+- Capture whether a manual lease clear was required.
+- Avoid broad signer changes from one duplicated nonce alone.
+- Compare the duplicate wallet against release collision data if one release dominates it.
+- If the duplicate vanishes on refresh, note that the condition may have been transient.
+- Keep the remediation wallet-specific unless several wallets show the same pattern.
 
 ## Signing latency triage
 

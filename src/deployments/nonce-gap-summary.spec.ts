@@ -43,6 +43,7 @@ describe('buildNonceGapSummary', () => {
       blockedReadyDeployments: 2,
       largestGap: 2,
       attentionWallets: 1,
+      duplicateNonceWallets: 0,
       byWallet: [
         {
           walletAddress: '0xaaa',
@@ -51,6 +52,7 @@ describe('buildNonceGapSummary', () => {
           smallestNonce: 41,
           largestNonce: 43,
           blockedReadyDeployments: 1,
+          duplicateNonceCount: 0,
           attentionLevel: 'critical',
         },
         {
@@ -60,6 +62,7 @@ describe('buildNonceGapSummary', () => {
           smallestNonce: 5,
           largestNonce: 6,
           blockedReadyDeployments: 1,
+          duplicateNonceCount: 0,
           attentionLevel: 'steady',
         },
       ],
@@ -98,6 +101,7 @@ describe('buildNonceGapSummary', () => {
       blockedReadyDeployments: 0,
       largestGap: 0,
       attentionWallets: 0,
+      duplicateNonceWallets: 0,
       byWallet: [],
       buckets: [],
     });
@@ -128,7 +132,8 @@ describe('buildNonceGapSummary', () => {
       walletsWithGaps: 0,
       blockedReadyDeployments: 1,
       largestGap: 0,
-      attentionWallets: 0,
+      attentionWallets: 1,
+      duplicateNonceWallets: 1,
       byWallet: [
         {
           walletAddress: '0xccc',
@@ -137,7 +142,8 @@ describe('buildNonceGapSummary', () => {
           smallestNonce: 10,
           largestNonce: 10,
           blockedReadyDeployments: 1,
-          attentionLevel: 'steady',
+          duplicateNonceCount: 1,
+          attentionLevel: 'critical',
         },
       ],
       buckets: [
@@ -181,6 +187,7 @@ describe('buildNonceGapSummary', () => {
       blockedReadyDeployments: 2,
       largestGap: 1,
       attentionWallets: 1,
+      duplicateNonceWallets: 0,
       byWallet: [
         {
           walletAddress: '0xddd',
@@ -189,6 +196,7 @@ describe('buildNonceGapSummary', () => {
           smallestNonce: 11,
           largestNonce: 12,
           blockedReadyDeployments: 2,
+          duplicateNonceCount: 0,
           attentionLevel: 'watch',
         },
       ],
@@ -197,6 +205,55 @@ describe('buildNonceGapSummary', () => {
           bucket: 'ready-no-gap',
           deploymentCount: 2,
           wallets: ['0xddd'],
+        },
+      ],
+    });
+  });
+
+  it('marks duplicate nonce reuse as a critical wallet signal', () => {
+    expect(
+      buildNonceGapSummary([
+        {
+          id: 'dep-40',
+          status: 'broadcasting',
+          metadata: {
+            walletAddress: '0xeee',
+            reservedNonce: 21,
+          },
+        },
+        {
+          id: 'dep-41',
+          status: 'confirming',
+          metadata: {
+            walletAddress: '0xeee',
+            reservedNonce: 21,
+          },
+        },
+      ] as any),
+    ).toEqual({
+      trackedWallets: 1,
+      walletsWithGaps: 0,
+      blockedReadyDeployments: 0,
+      largestGap: 0,
+      attentionWallets: 1,
+      duplicateNonceWallets: 1,
+      byWallet: [
+        {
+          walletAddress: '0xeee',
+          deploymentCount: 2,
+          gapNonce: null,
+          smallestNonce: 21,
+          largestNonce: 21,
+          blockedReadyDeployments: 0,
+          duplicateNonceCount: 1,
+          attentionLevel: 'critical',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'contiguous',
+          deploymentCount: 2,
+          wallets: ['0xeee'],
         },
       ],
     });

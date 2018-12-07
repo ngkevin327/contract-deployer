@@ -7,6 +7,7 @@ export interface NonceGapSummary {
   blockedReadyDeployments: number;
   largestGap: number;
   attentionWallets: number;
+  duplicateNonceWallets: number;
   byWallet: Array<{
     walletAddress: string;
     deploymentCount: number;
@@ -14,6 +15,7 @@ export interface NonceGapSummary {
     smallestNonce: number | null;
     largestNonce: number | null;
     blockedReadyDeployments: number;
+    duplicateNonceCount: number;
     attentionLevel: string;
   }>;
   buckets: Array<{
@@ -36,6 +38,7 @@ export function buildNonceGapSummary(
         deploymentCount: number;
         nonces: number[];
         blockedReadyDeployments: number;
+        duplicateNonceCount: number;
       }
     >
   >((memo, deployment) => {
@@ -44,12 +47,17 @@ export function buildNonceGapSummary(
       deploymentCount: 0,
       nonces: [],
       blockedReadyDeployments: 0,
+      duplicateNonceCount: 0,
     };
     const nonce = readReservedNonce(deployment);
 
     current.deploymentCount += 1;
 
     if (typeof nonce === 'number') {
+      if (current.nonces.includes(nonce)) {
+        current.duplicateNonceCount += 1;
+      }
+
       current.nonces.push(nonce);
     }
 
@@ -89,10 +97,12 @@ export function buildNonceGapSummary(
         smallestNonce: ordered.length ? ordered[0] : null,
         largestNonce: ordered.length ? ordered[ordered.length - 1] : null,
         blockedReadyDeployments: state.blockedReadyDeployments,
+        duplicateNonceCount: state.duplicateNonceCount,
         attentionLevel: classifyWalletAttention({
           gapNonce: findNonceGap(ordered),
           blockedReadyDeployments: state.blockedReadyDeployments,
           deploymentCount: state.deploymentCount,
+          duplicateNonceCount: state.duplicateNonceCount,
         }),
       };
     });
@@ -112,6 +122,7 @@ export function buildNonceGapSummary(
       return Math.max(largest, wallet.largestNonce - wallet.smallestNonce);
     }, 0),
     attentionWallets: walletSummaries.filter((wallet) => wallet.attentionLevel !== 'steady').length,
+    duplicateNonceWallets: walletSummaries.filter((wallet) => wallet.duplicateNonceCount > 0).length,
     byWallet: walletSummaries,
     buckets: Object.keys(bucketState)
       .sort()
@@ -155,8 +166,12 @@ function classifyWalletAttention(state: {
   gapNonce: number | null;
   blockedReadyDeployments: number;
   deploymentCount: number;
+  duplicateNonceCount: number;
 }): string {
-  if (state.gapNonce !== null && state.blockedReadyDeployments > 0) {
+  if (
+    (state.gapNonce !== null && state.blockedReadyDeployments > 0)
+    || state.duplicateNonceCount > 0
+  ) {
     return 'critical';
   }
 
