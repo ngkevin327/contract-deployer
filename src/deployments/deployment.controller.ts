@@ -251,6 +251,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('nonce-gaps')
+  nonceGaps(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getNonceGapSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

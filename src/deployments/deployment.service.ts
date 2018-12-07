@@ -78,6 +78,10 @@ import {
   buildGasVarianceSummary,
   GasVarianceSummary,
 } from './gas-variance-summary';
+import {
+  buildNonceGapSummary,
+  NonceGapSummary,
+} from './nonce-gap-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -456,6 +460,15 @@ export class DeploymentService {
     });
 
     return buildGasVarianceSummary(deployments);
+  }
+
+  async getNonceGapSummary(query: ListDeploymentsQuery = {}): Promise<NonceGapSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildNonceGapSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

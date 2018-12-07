@@ -538,6 +538,14 @@ incident review, release handoff, and day-to-day queue inspection.
 - Capture whether the gap was active on the latest sample.
 - Capture whether gas overrides were operator-driven or policy-driven.
 
+## Nonce gap endpoint
+
+- `GET /deployments/nonce-gaps` summarizes wallet-level nonce continuity across a filtered request set.
+- `attentionWallets` counts wallets whose sequencing state deserves follow-up.
+- `critical` wallet attention means there is both a visible gap and ready work behind it.
+- `watch` wallet attention means the wallet is not conclusively broken yet, but the queue shape is worth watching.
+- Use `byWallet` to decide whether the follow-up belongs to one signer wallet or to broader coordination state.
+
 ## Signing latency triage
 
 - Use signing latency reporting when retries look normal but preparation still feels slow before broadcast.

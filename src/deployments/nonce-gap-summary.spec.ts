@@ -42,6 +42,7 @@ describe('buildNonceGapSummary', () => {
       walletsWithGaps: 1,
       blockedReadyDeployments: 2,
       largestGap: 2,
+      attentionWallets: 1,
       byWallet: [
         {
           walletAddress: '0xaaa',
@@ -50,6 +51,7 @@ describe('buildNonceGapSummary', () => {
           smallestNonce: 41,
           largestNonce: 43,
           blockedReadyDeployments: 1,
+          attentionLevel: 'critical',
         },
         {
           walletAddress: '0xbbb',
@@ -58,6 +60,7 @@ describe('buildNonceGapSummary', () => {
           smallestNonce: 5,
           largestNonce: 6,
           blockedReadyDeployments: 1,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -94,6 +97,7 @@ describe('buildNonceGapSummary', () => {
       walletsWithGaps: 0,
       blockedReadyDeployments: 0,
       largestGap: 0,
+      attentionWallets: 0,
       byWallet: [],
       buckets: [],
     });
@@ -124,6 +128,7 @@ describe('buildNonceGapSummary', () => {
       walletsWithGaps: 0,
       blockedReadyDeployments: 1,
       largestGap: 0,
+      attentionWallets: 0,
       byWallet: [
         {
           walletAddress: '0xccc',
@@ -132,6 +137,7 @@ describe('buildNonceGapSummary', () => {
           smallestNonce: 10,
           largestNonce: 10,
           blockedReadyDeployments: 1,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -144,6 +150,53 @@ describe('buildNonceGapSummary', () => {
           bucket: 'ready-no-gap',
           deploymentCount: 1,
           wallets: ['0xccc'],
+        },
+      ],
+    });
+  });
+
+  it('marks wallets for watch when ready work piles up behind contiguous nonces', () => {
+    expect(
+      buildNonceGapSummary([
+        {
+          id: 'dep-30',
+          status: 'ready',
+          metadata: {
+            walletAddress: '0xddd',
+            reservedNonce: 11,
+          },
+        },
+        {
+          id: 'dep-31',
+          status: 'ready',
+          metadata: {
+            walletAddress: '0xddd',
+            reservedNonce: 12,
+          },
+        },
+      ] as any),
+    ).toEqual({
+      trackedWallets: 1,
+      walletsWithGaps: 0,
+      blockedReadyDeployments: 2,
+      largestGap: 1,
+      attentionWallets: 1,
+      byWallet: [
+        {
+          walletAddress: '0xddd',
+          deploymentCount: 2,
+          gapNonce: null,
+          smallestNonce: 11,
+          largestNonce: 12,
+          blockedReadyDeployments: 2,
+          attentionLevel: 'watch',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'ready-no-gap',
+          deploymentCount: 2,
+          wallets: ['0xddd'],
         },
       ],
     });

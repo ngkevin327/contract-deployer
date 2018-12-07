@@ -6,6 +6,7 @@ export interface NonceGapSummary {
   walletsWithGaps: number;
   blockedReadyDeployments: number;
   largestGap: number;
+  attentionWallets: number;
   byWallet: Array<{
     walletAddress: string;
     deploymentCount: number;
@@ -13,6 +14,7 @@ export interface NonceGapSummary {
     smallestNonce: number | null;
     largestNonce: number | null;
     blockedReadyDeployments: number;
+    attentionLevel: string;
   }>;
   buckets: Array<{
     bucket: string;
@@ -87,6 +89,11 @@ export function buildNonceGapSummary(
         smallestNonce: ordered.length ? ordered[0] : null,
         largestNonce: ordered.length ? ordered[ordered.length - 1] : null,
         blockedReadyDeployments: state.blockedReadyDeployments,
+        attentionLevel: classifyWalletAttention({
+          gapNonce: findNonceGap(ordered),
+          blockedReadyDeployments: state.blockedReadyDeployments,
+          deploymentCount: state.deploymentCount,
+        }),
       };
     });
 
@@ -104,6 +111,7 @@ export function buildNonceGapSummary(
 
       return Math.max(largest, wallet.largestNonce - wallet.smallestNonce);
     }, 0),
+    attentionWallets: walletSummaries.filter((wallet) => wallet.attentionLevel !== 'steady').length,
     byWallet: walletSummaries,
     buckets: Object.keys(bucketState)
       .sort()
@@ -141,4 +149,20 @@ function classifyNonceBucket(nonces: number[], status: DeploymentStatus): string
   }
 
   return 'contiguous';
+}
+
+function classifyWalletAttention(state: {
+  gapNonce: number | null;
+  blockedReadyDeployments: number;
+  deploymentCount: number;
+}): string {
+  if (state.gapNonce !== null && state.blockedReadyDeployments > 0) {
+    return 'critical';
+  }
+
+  if (state.gapNonce !== null || state.blockedReadyDeployments >= 2) {
+    return 'watch';
+  }
+
+  return 'steady';
 }
