@@ -258,6 +258,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('signing-latency')
+  signingLatency(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getSigningLatencySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

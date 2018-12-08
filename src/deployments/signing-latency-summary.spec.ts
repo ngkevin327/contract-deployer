@@ -34,6 +34,7 @@ describe('buildSigningLatencySummary', () => {
       delayedSigningDeployments: 1,
       unknownSignedAt: 0,
       averageSigningMinutes: 7,
+      attentionSigners: 1,
       bySigner: [
         {
           signerKeyId: 'kms-prod',
@@ -41,6 +42,7 @@ describe('buildSigningLatencySummary', () => {
           delayedSigningDeployments: 1,
           averageSigningMinutes: 9,
           unknownSignedAt: 0,
+          attentionLevel: 'watch',
         },
         {
           signerKeyId: 'kms-staging',
@@ -48,6 +50,7 @@ describe('buildSigningLatencySummary', () => {
           delayedSigningDeployments: 0,
           averageSigningMinutes: 3,
           unknownSignedAt: 0,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -85,6 +88,7 @@ describe('buildSigningLatencySummary', () => {
       delayedSigningDeployments: 0,
       unknownSignedAt: 1,
       averageSigningMinutes: 0,
+      attentionSigners: 1,
       bySigner: [
         {
           signerKeyId: 'kms-prod',
@@ -92,6 +96,7 @@ describe('buildSigningLatencySummary', () => {
           delayedSigningDeployments: 0,
           averageSigningMinutes: 0,
           unknownSignedAt: 1,
+          attentionLevel: 'critical',
         },
       ],
       buckets: [
@@ -121,6 +126,7 @@ describe('buildSigningLatencySummary', () => {
       delayedSigningDeployments: 0,
       unknownSignedAt: 0,
       averageSigningMinutes: 0,
+      attentionSigners: 0,
       bySigner: [
         {
           signerKeyId: 'kms-dev',
@@ -128,6 +134,7 @@ describe('buildSigningLatencySummary', () => {
           delayedSigningDeployments: 0,
           averageSigningMinutes: 0,
           unknownSignedAt: 0,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -135,6 +142,52 @@ describe('buildSigningLatencySummary', () => {
           bucket: 'fast',
           deploymentCount: 1,
           signers: ['kms-dev'],
+        },
+      ],
+    });
+  });
+
+  it('marks signers critical when several rows are delayed together', () => {
+    expect(
+      buildSigningLatencySummary([
+        {
+          id: 'dep-30',
+          signerKeyId: 'kms-prod',
+          createdAt: new Date('2018-12-03T14:00:00.000Z'),
+          metadata: {
+            signedAt: '2018-12-03T14:15:00.000Z',
+          },
+        },
+        {
+          id: 'dep-31',
+          signerKeyId: 'kms-prod',
+          createdAt: new Date('2018-12-03T14:00:00.000Z'),
+          metadata: {
+            signedAt: '2018-12-03T14:14:00.000Z',
+          },
+        },
+      ] as any),
+    ).toEqual({
+      signedDeployments: 2,
+      delayedSigningDeployments: 2,
+      unknownSignedAt: 0,
+      averageSigningMinutes: 14.5,
+      attentionSigners: 1,
+      bySigner: [
+        {
+          signerKeyId: 'kms-prod',
+          deploymentCount: 2,
+          delayedSigningDeployments: 2,
+          averageSigningMinutes: 14.5,
+          unknownSignedAt: 0,
+          attentionLevel: 'critical',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'delayed',
+          deploymentCount: 2,
+          signers: ['kms-prod'],
         },
       ],
     });

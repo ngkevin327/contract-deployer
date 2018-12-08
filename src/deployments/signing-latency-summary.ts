@@ -5,12 +5,14 @@ export interface SigningLatencySummary {
   delayedSigningDeployments: number;
   unknownSignedAt: number;
   averageSigningMinutes: number;
+  attentionSigners: number;
   bySigner: Array<{
     signerKeyId: string;
     deploymentCount: number;
     delayedSigningDeployments: number;
     averageSigningMinutes: number;
     unknownSignedAt: number;
+    attentionLevel: string;
   }>;
   buckets: Array<{
     bucket: string;
@@ -87,15 +89,23 @@ export function buildSigningLatencySummary(
         .map((deployment) => readSigningMinutes(deployment))
         .filter((value) => value !== null) as number[],
     ),
+    attentionSigners: Object.keys(signerState).filter((signerKeyId) => {
+      return classifySignerAttention(signerState[signerKeyId]) !== 'steady';
+    }).length,
     bySigner: Object.keys(signerState)
       .sort()
-      .map((signerKeyId) => ({
-        signerKeyId,
-        deploymentCount: signerState[signerKeyId].deploymentCount,
-        delayedSigningDeployments: signerState[signerKeyId].delayedSigningDeployments,
-        averageSigningMinutes: average(signerState[signerKeyId].signingMinutes),
-        unknownSignedAt: signerState[signerKeyId].unknownSignedAt,
-      })),
+      .map((signerKeyId) => {
+        const state = signerState[signerKeyId];
+
+        return {
+          signerKeyId,
+          deploymentCount: state.deploymentCount,
+          delayedSigningDeployments: state.delayedSigningDeployments,
+          averageSigningMinutes: average(state.signingMinutes),
+          unknownSignedAt: state.unknownSignedAt,
+          attentionLevel: classifySignerAttention(state),
+        };
+      }),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
@@ -150,4 +160,21 @@ function average(values: number[]): number {
   }
 
   return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+}
+
+function classifySignerAttention(state: {
+  deploymentCount: number;
+  delayedSigningDeployments: number;
+  signingMinutes: number[];
+  unknownSignedAt: number;
+}): string {
+  if (state.unknownSignedAt > 0 || state.delayedSigningDeployments >= 2) {
+    return 'critical';
+  }
+
+  if (state.delayedSigningDeployments > 0) {
+    return 'watch';
+  }
+
+  return 'steady';
 }

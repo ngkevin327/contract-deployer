@@ -82,6 +82,10 @@ import {
   buildNonceGapSummary,
   NonceGapSummary,
 } from './nonce-gap-summary';
+import {
+  buildSigningLatencySummary,
+  SigningLatencySummary,
+} from './signing-latency-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -469,6 +473,17 @@ export class DeploymentService {
     });
 
     return buildNonceGapSummary(deployments);
+  }
+
+  async getSigningLatencySummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<SigningLatencySummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildSigningLatencySummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

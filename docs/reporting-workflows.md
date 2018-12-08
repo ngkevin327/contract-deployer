@@ -602,6 +602,13 @@ incident review, release handoff, and day-to-day queue inspection.
 - Did responders compare signer latency against signer drift before escalating KMS?
 - Did the handoff capture the signer key ID and the affected release slice?
 
+## Signing latency endpoint
+
+- `GET /deployments/signing-latency` summarizes how long requests waited from creation to recorded signing.
+- `attentionSigners` counts signer keys that deserve explicit operator review.
+- `critical` signer attention means delayed signing has accumulated or the timing data is incomplete.
+- `watch` signer attention means the signer shows some delay but not enough evidence yet for a KMS-wide conclusion.
+
 ## Approval handoff triage
 
 - Use approval handoff reporting when approval queues are moving, but it is unclear how quickly they are moving or who is actually clearing them.
