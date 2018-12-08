@@ -33,6 +33,7 @@ describe('buildSigningLatencySummary', () => {
       signedDeployments: 3,
       delayedSigningDeployments: 1,
       unknownSignedAt: 0,
+      fastSigningDeployments: 1,
       averageSigningMinutes: 7,
       attentionSigners: 1,
       bySigner: [
@@ -87,6 +88,7 @@ describe('buildSigningLatencySummary', () => {
       signedDeployments: 1,
       delayedSigningDeployments: 0,
       unknownSignedAt: 1,
+      fastSigningDeployments: 0,
       averageSigningMinutes: 0,
       attentionSigners: 1,
       bySigner: [
@@ -125,6 +127,7 @@ describe('buildSigningLatencySummary', () => {
       signedDeployments: 1,
       delayedSigningDeployments: 0,
       unknownSignedAt: 0,
+      fastSigningDeployments: 1,
       averageSigningMinutes: 0,
       attentionSigners: 0,
       bySigner: [
@@ -171,6 +174,7 @@ describe('buildSigningLatencySummary', () => {
       signedDeployments: 2,
       delayedSigningDeployments: 2,
       unknownSignedAt: 0,
+      fastSigningDeployments: 0,
       averageSigningMinutes: 14.5,
       attentionSigners: 1,
       bySigner: [

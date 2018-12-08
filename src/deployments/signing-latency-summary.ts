@@ -6,6 +6,7 @@ export interface SigningLatencySummary {
   unknownSignedAt: number;
   averageSigningMinutes: number;
   attentionSigners: number;
+  fastSigningDeployments: number;
   bySigner: Array<{
     signerKeyId: string;
     deploymentCount: number;
@@ -84,6 +85,10 @@ export function buildSigningLatencySummary(
       return minutes !== null && minutes >= 10;
     }).length,
     unknownSignedAt: signedDeployments.filter((deployment) => readSigningMinutes(deployment) === null).length,
+    fastSigningDeployments: signedDeployments.filter((deployment) => {
+      const minutes = readSigningMinutes(deployment);
+      return minutes !== null && minutes < 3;
+    }).length,
     averageSigningMinutes: average(
       signedDeployments
         .map((deployment) => readSigningMinutes(deployment))

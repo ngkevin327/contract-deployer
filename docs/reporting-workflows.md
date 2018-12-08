@@ -609,6 +609,97 @@ incident review, release handoff, and day-to-day queue inspection.
 - `critical` signer attention means delayed signing has accumulated or the timing data is incomplete.
 - `watch` signer attention means the signer shows some delay but not enough evidence yet for a KMS-wide conclusion.
 
+## Signing latency interpretation
+
+- `fastSigningDeployments` helps separate a few outliers from a generally healthy signer path.
+- High fast-signing counts with one delayed signer usually mean the issue is isolated rather than systemic.
+- A signer can be `critical` because of missing timestamps even when average latency looks low.
+- If `unknownSignedAt` falls after instrumentation changes but delays stay high, the problem moved from visibility to performance.
+
+## Signing latency cross-checks
+
+- Compare signing latency against approval handoff before blaming preparation latency on KMS alone.
+- Compare signing latency against queue saturation if requests are created in bursts.
+- Compare signer attention against signer drift before changing key routing or rotation.
+- Re-check the same signer after KMS or configuration changes so the incident note captures whether the attention level actually moved.
+
+## Signing latency drill
+
+1. Pull `GET /deployments/signing-latency` for the affected environment or release.
+2. Check `attentionSigners` before opening one signer in isolation.
+3. If the signer is `critical` because of `unknownSignedAt`, verify whether current traffic still lacks timestamps.
+4. If the signer is `critical` because of delays, compare against approval handoff and queue saturation before changing KMS settings.
+5. If one signer is only `watch`, collect one more sample before escalating.
+6. Record whether the decisive signal was delay volume, missing timestamps, or relative isolation.
+
+## Signing latency handoff notes
+
+- Include the signer key ID and its attention level.
+- Include whether the delayed rows were concentrated on one release or spread across releases.
+- Include whether the same signer also appeared in signer drift or retry incidents.
+- Include whether the team trusted the timing data fully.
+- If timing data was repaired during the incident, note whether the performance concern remained afterward.
+
+## Signing latency review prompts
+
+- Did the team separate one slow signer from a system-wide slowdown?
+- Did the team identify whether the critical state came from missing timestamps or slow signing?
+- Did the handoff capture whether other summaries agreed with the signing-latency interpretation?
+
+## Signing latency example response
+
+```json
+{
+  "signedDeployments": 4,
+  "delayedSigningDeployments": 2,
+  "unknownSignedAt": 1,
+  "fastSigningDeployments": 1,
+  "averageSigningMinutes": 6.8,
+  "attentionSigners": 1,
+  "bySigner": [
+    {
+      "signerKeyId": "kms-prod",
+      "deploymentCount": 3,
+      "delayedSigningDeployments": 2,
+      "averageSigningMinutes": 8.3,
+      "unknownSignedAt": 1,
+      "attentionLevel": "critical"
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "delayed",
+      "deploymentCount": 2,
+      "signers": ["kms-prod"]
+    },
+    {
+      "bucket": "unknown",
+      "deploymentCount": 1,
+      "signers": ["kms-prod"]
+    }
+  ]
+}
+```
+
+## Signing latency guardrails
+
+- Do not rotate a signer key purely from one delayed sample.
+- Do not call the signer path healthy simply because some rows are fast.
+- Do not compare average signing time across different release mixes without noting the scope.
+- Do not treat missing timestamps as harmless if they sit on the same signer under investigation.
+
+## Signing latency quick questions
+
+- Is the signer slow, or is the timing missing?
+- Is one signer isolated, or are several signers moving together?
+- Did the release mix change between samples?
+- Did approval timing already explain part of the delay?
+- Was the same signer critical twice in a row?
+- Did the team re-sample after any KMS change?
+- Did the handoff capture the signer attention level?
+- Did another summary contradict the signer view?
+- Did missing timestamps skew the average?
+
 ## Approval handoff triage
 
 - Use approval handoff reporting when approval queues are moving, but it is unclear how quickly they are moving or who is actually clearing them.
