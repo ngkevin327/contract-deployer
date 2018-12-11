@@ -737,6 +737,108 @@ incident review, release handoff, and day-to-day queue inspection.
 - `critical` approver attention means slow approvals and overrides are both present in the same slice.
 - `watch` approver attention means the tempo or override pattern alone deserves review.
 
+## Approval handoff interpretation
+
+- One `watch` approver does not necessarily mean the approval process is unhealthy; it may mean one urgent release skewed the sample.
+- A `critical` approver with low volume is still important if the same person is the single release gate for production.
+- Rising `averageApprovalMinutes` with flat pending counts usually means approvals are moving but too slowly for the current pace.
+- Rising overrides with flat approval time usually means process pressure more than reviewer availability.
+- `unknownApprovalTimes` weakens any conclusion about reviewer speed; call that out explicitly.
+
+## Approval handoff drill
+
+1. Pull `GET /deployments/approval-handoffs` for the affected environment or release.
+2. Check `attentionApprovers` before focusing on one person or one release.
+3. If one approver is `critical`, confirm whether overrides and slow approvals are happening in the same release slice.
+4. If approvals are slow without overrides, compare the queue position and expiry views before escalating process exceptions.
+5. If overrides are high but approvals are fast, capture whether the team is intentionally trading rigor for release pace.
+6. Re-check the same scope after staffing or process changes.
+
+## Approval handoff handoff notes
+
+- Record the primary approver, attention level, and release scope.
+- Record whether the decisive signal was override volume, slow approvals, or missing timing.
+- Record whether approvals were concentrated in one environment.
+- Record whether expiry pressure was already rising in the same slice.
+- Record whether the queue actually improved after the intervention.
+
+## Approval handoff example response
+
+```json
+{
+  "pendingApprovals": 3,
+  "approvedDeployments": 4,
+  "overrideApprovals": 2,
+  "averageApprovalMinutes": 11.2,
+  "unknownApprovalTimes": 1,
+  "attentionApprovers": 1,
+  "byApprover": [
+    {
+      "approvedBy": "alex",
+      "deploymentCount": 3,
+      "overrideApprovals": 2,
+      "averageApprovalMinutes": 12.5,
+      "attentionLevel": "critical"
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "approved-with-override",
+      "deploymentCount": 2,
+      "approvalStatuses": ["approved"]
+    },
+    {
+      "bucket": "awaiting-approval",
+      "deploymentCount": 3,
+      "approvalStatuses": ["pending"]
+    }
+  ]
+}
+```
+
+## Approval handoff cross-checks
+
+- Compare approval handoffs against approval expiry before assuming the queue can absorb more waiting.
+- Compare approval handoffs against broadcast backlog if approved work is not leaving the service.
+- Compare approval handoffs against worker drain when operators claim "the queue is blocked"; it may be approved work waiting downstream instead.
+- Compare approval handoffs against release activity before treating one exceptional approver pattern as normal process.
+
+## Approval handoff guardrails
+
+- Do not call one approver a bottleneck without checking whether they owned most of the sampled work by design.
+- Do not normalize high override rates just because a release succeeded.
+- Do not compare approver speed across environments without accounting for different approval policies.
+- Do not trust the average alone when timing data is incomplete.
+- Do not assume faster approvals reduced risk if override usage rose at the same time.
+
+## Approval handoff review prompts
+
+- Did the team identify whether the process issue was speed, overrides, or observability?
+- Did the team note whether one approver became a hidden dependency?
+- Did the handoff explain whether the intervention changed queue behavior or only approval timing?
+- Did responders compare the approval handoff view against expiry and backlog views before changing policy?
+
+## Approval handoff quick questions
+
+- Who was clearing the work?
+- Were overrides rare or routine?
+- Was the queue actually waiting on approvals, or only on approved work downstream?
+- Was the same approver critical twice in a row?
+- Did missing timestamps distort the average?
+
+## Suggested approval handoff note template
+
+- Scope:
+- Primary approver:
+- Attention level:
+- Pending approvals:
+- Override approvals:
+- Average approval minutes:
+- Unknown timing rows:
+- Cross-check used:
+- Decision taken:
+- Follow-up:
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.
