@@ -730,6 +730,13 @@ incident review, release handoff, and day-to-day queue inspection.
 - Did responders separate slow approvals from missing approval timing?
 - Did the handoff capture whether override approvals were routine or exceptional?
 
+## Approval handoff endpoint
+
+- `GET /deployments/approval-handoffs` summarizes who is clearing approvals, how quickly, and with what override rate.
+- `attentionApprovers` counts approvers whose timing or override pattern deserves follow-up.
+- `critical` approver attention means slow approvals and overrides are both present in the same slice.
+- `watch` approver attention means the tempo or override pattern alone deserves review.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.

@@ -41,12 +41,14 @@ describe('buildApprovalHandoffSummary', () => {
       overrideApprovals: 1,
       averageApprovalMinutes: 9.5,
       unknownApprovalTimes: 0,
+      attentionApprovers: 1,
       byApprover: [
         {
           approvedBy: 'alex',
           deploymentCount: 2,
           overrideApprovals: 1,
           averageApprovalMinutes: 9.5,
+          attentionLevel: 'watch',
         },
       ],
       buckets: [
@@ -89,12 +91,14 @@ describe('buildApprovalHandoffSummary', () => {
       overrideApprovals: 0,
       averageApprovalMinutes: 0,
       unknownApprovalTimes: 1,
+      attentionApprovers: 0,
       byApprover: [
         {
           approvedBy: 'casey',
           deploymentCount: 1,
           overrideApprovals: 0,
           averageApprovalMinutes: 0,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -127,12 +131,53 @@ describe('buildApprovalHandoffSummary', () => {
       overrideApprovals: 0,
       averageApprovalMinutes: 0,
       unknownApprovalTimes: 0,
+      attentionApprovers: 0,
       byApprover: [],
       buckets: [
         {
           bucket: 'expired',
           deploymentCount: 1,
           approvalStatuses: ['expired'],
+        },
+      ],
+    });
+  });
+
+  it('marks approvers critical when overrides coincide with slow approvals', () => {
+    expect(
+      buildApprovalHandoffSummary([
+        {
+          id: 'dep-30',
+          approvalRequestedAt: new Date('2018-12-03T14:00:00.000Z'),
+          approvedAt: new Date('2018-12-03T14:15:00.000Z'),
+          approvedBy: 'morgan',
+          approvalOverrideReason: 'hotfix',
+          metadata: {
+            approvalStatus: 'approved',
+          },
+        },
+      ] as any),
+    ).toEqual({
+      pendingApprovals: 0,
+      approvedDeployments: 1,
+      overrideApprovals: 1,
+      averageApprovalMinutes: 15,
+      unknownApprovalTimes: 0,
+      attentionApprovers: 1,
+      byApprover: [
+        {
+          approvedBy: 'morgan',
+          deploymentCount: 1,
+          overrideApprovals: 1,
+          averageApprovalMinutes: 15,
+          attentionLevel: 'critical',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'approved-with-override',
+          deploymentCount: 1,
+          approvalStatuses: ['approved'],
         },
       ],
     });

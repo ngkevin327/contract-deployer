@@ -86,6 +86,10 @@ import {
   buildSigningLatencySummary,
   SigningLatencySummary,
 } from './signing-latency-summary';
+import {
+  ApprovalHandoffSummary,
+  buildApprovalHandoffSummary,
+} from './approval-handoff-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -484,6 +488,17 @@ export class DeploymentService {
     });
 
     return buildSigningLatencySummary(deployments);
+  }
+
+  async getApprovalHandoffSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<ApprovalHandoffSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildApprovalHandoffSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

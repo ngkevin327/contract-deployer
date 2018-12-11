@@ -265,6 +265,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('approval-handoffs')
+  approvalHandoffs(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getApprovalHandoffSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

@@ -7,11 +7,13 @@ export interface ApprovalHandoffSummary {
   overrideApprovals: number;
   averageApprovalMinutes: number;
   unknownApprovalTimes: number;
+  attentionApprovers: number;
   byApprover: Array<{
     approvedBy: string;
     deploymentCount: number;
     overrideApprovals: number;
     averageApprovalMinutes: number;
+    attentionLevel: string;
   }>;
   buckets: Array<{
     bucket: string;
@@ -88,14 +90,22 @@ export function buildApprovalHandoffSummary(
     unknownApprovalTimes: approvalTracked.filter((deployment) => {
       return readApprovalStatus(deployment) === 'approved' && readApprovalMinutes(deployment) === null;
     }).length,
+    attentionApprovers: Object.keys(approverState).filter((approvedBy) => {
+      return classifyApproverAttention(approverState[approvedBy]) !== 'steady';
+    }).length,
     byApprover: Object.keys(approverState)
       .sort()
-      .map((approvedBy) => ({
-        approvedBy,
-        deploymentCount: approverState[approvedBy].deploymentCount,
-        overrideApprovals: approverState[approvedBy].overrideApprovals,
-        averageApprovalMinutes: average(approverState[approvedBy].approvalMinutes),
-      })),
+      .map((approvedBy) => {
+        const state = approverState[approvedBy];
+
+        return {
+          approvedBy,
+          deploymentCount: state.deploymentCount,
+          overrideApprovals: state.overrideApprovals,
+          averageApprovalMinutes: average(state.approvalMinutes),
+          attentionLevel: classifyApproverAttention(state),
+        };
+      }),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
@@ -148,4 +158,20 @@ function average(values: number[]): number {
   }
 
   return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+}
+
+function classifyApproverAttention(state: {
+  deploymentCount: number;
+  overrideApprovals: number;
+  approvalMinutes: number[];
+}): string {
+  if (state.overrideApprovals > 0 && average(state.approvalMinutes) >= 10) {
+    return 'critical';
+  }
+
+  if (state.overrideApprovals > 0 || average(state.approvalMinutes) >= 10) {
+    return 'watch';
+  }
+
+  return 'steady';
 }
