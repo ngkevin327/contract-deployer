@@ -839,6 +839,84 @@ incident review, release handoff, and day-to-day queue inspection.
 - Decision taken:
 - Follow-up:
 
+## Manifest drift triage
+
+- Use manifest drift reporting when a release appears to behave differently across deployments even though the release ID stayed the same.
+- `driftedReleases` is the first answer to whether one release name actually maps to multiple manifest shapes.
+- `driftedDeployments` shows how much of the current slice is affected by that inconsistency.
+- Missing manifest versions are more serious than missing digests because they break the most basic comparison path.
+- Missing digests without version drift still matter because they weaken change verification.
+
+## Manifest drift endpoint
+
+- `GET /deployments/manifest-drift` summarizes manifest version and digest consistency by release ID.
+- `byRelease` shows how many manifest versions and digests appeared for each release.
+- `critical` release attention means the release drifted or is missing version data.
+- `watch` release attention means the release is mostly consistent but still lacks digest coverage.
+
+## Manifest drift operator sequence
+
+1. Pull `GET /deployments/manifest-drift` for the affected release or environment.
+2. Check whether the release is actually drifted before debugging infrastructure symptoms.
+3. If one release is critical, compare it against signer drift and gas variance before retrying.
+4. If manifest data is missing, confirm whether the gap is historical or current.
+5. Record whether the issue was real drift, missing metadata, or both.
+
+## Manifest drift handoff notes
+
+- Record the affected release ID and attention level.
+- Record whether drift came from version count, digest count, or missing metadata.
+- Record whether multiple environments shared the same drift.
+- Record whether the team halted, retried, or serialized the release after confirming drift.
+
+## Manifest drift example response
+
+```json
+{
+  "trackedReleases": 2,
+  "driftedReleases": 1,
+  "driftedDeployments": 3,
+  "missingManifestVersions": 1,
+  "missingManifestDigests": 2,
+  "byRelease": [
+    {
+      "releaseId": "rel-17",
+      "deploymentCount": 3,
+      "manifestVersionCount": 2,
+      "manifestDigestCount": 2,
+      "missingManifestVersions": 0,
+      "missingManifestDigests": 0,
+      "attentionLevel": "critical"
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "tracked-manifest",
+      "deploymentCount": 3,
+      "releases": ["rel-17"]
+    }
+  ]
+}
+```
+
+## Manifest drift guardrails
+
+- Do not call a release healthy just because the release ID matches.
+- Do not assume missing digest data is harmless if the release is being retried.
+- Do not retry a drifted release broadly until the team agrees which manifest should win.
+- Do not treat one historical missing field as proof of current drift without checking the time scope.
+
+## Manifest drift quick questions
+
+- Did the release drift, or is metadata merely missing?
+- Did the same drift appear across environments?
+- Did retries happen before or after the drift was visible?
+- Did the team capture which manifest should be treated as canonical?
+- Was the same release still active after the drift was found?
+- Did missing metadata hide the first sign of drift?
+- Did another summary reinforce the manifest finding?
+- Did the team re-check after serialization or rollback?
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.

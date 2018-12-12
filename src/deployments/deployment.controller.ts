@@ -272,6 +272,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('manifest-drift')
+  manifestDrift(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getManifestDriftSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
