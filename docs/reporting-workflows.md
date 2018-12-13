@@ -917,6 +917,84 @@ incident review, release handoff, and day-to-day queue inspection.
 - Did another summary reinforce the manifest finding?
 - Did the team re-check after serialization or rollback?
 
+## Rollback timing triage
+
+- Use rollback timing reporting when cleanup work is occurring but it is unclear whether rollback execution is fast enough to unblock retries.
+- `delayedRollbacks` shows whether rollback work is becoming its own incident surface.
+- `unknownRollbackEndings` means rollback started but the service cannot yet prove completion.
+- Slow rollback timing can be worse than outright failures during a hot release because it blocks both recovery and safe retry.
+
+## Rollback timing endpoint
+
+- `GET /deployments/rollback-timing` summarizes rollback duration and completion visibility by environment.
+- `completedRollbacks` tells operators how much cleanup finished inside the current slice.
+- `delayed` buckets indicate rollback work that completed but took materially longer than expected.
+- `incomplete` buckets indicate rollback work that started without a recorded completion marker.
+
+## Rollback timing operator sequence
+
+1. Pull `GET /deployments/rollback-timing` for the affected environment or release.
+2. Check whether rollback delay or rollback incompleteness is the bigger issue.
+3. If completions are missing, compare against audit history before retrying.
+4. If timing is slow but complete, compare against queue and release pressure before changing rollback tooling.
+5. Record whether the issue was slow cleanup, incomplete cleanup, or both.
+
+## Rollback timing handoff notes
+
+- Record the environment, delayed rollback count, and incomplete rollback count.
+- Record whether the same release still had active retry pressure.
+- Record whether cleanup delay blocked safe retry decisions.
+- Record whether the team used manual cleanup outside the normal rollback path.
+
+## Rollback timing example response
+
+```json
+{
+  "rollbackDeployments": 3,
+  "completedRollbacks": 2,
+  "delayedRollbacks": 1,
+  "averageRollbackMinutes": 18.5,
+  "unknownRollbackEndings": 1,
+  "byEnvironment": [
+    {
+      "environment": "production",
+      "deploymentCount": 2,
+      "completedRollbacks": 2,
+      "delayedRollbacks": 1,
+      "averageRollbackMinutes": 18.5,
+      "unknownRollbackEndings": 0
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "delayed",
+      "deploymentCount": 1,
+      "environments": ["production"]
+    }
+  ]
+}
+```
+
+## Rollback timing guardrails
+
+- Do not call cleanup finished just because rollback started.
+- Do not approve broad retries while rollback completions remain unknown.
+- Do not treat slow cleanup as harmless if the same release is still under pressure.
+- Do not compare rollback timing across environments without noting different failure severity and cleanup scope.
+
+## Rollback timing quick questions
+
+- Was cleanup slow, incomplete, or both?
+- Did the same release still have pending retries?
+- Did manual cleanup happen outside the tracked rollback path?
+- Did rollback timing improve after intervention?
+- Was the delay isolated to one environment?
+- Did another summary confirm cleanup pressure?
+- Did the handoff capture whether retries stayed blocked?
+- Did the team re-sample after cleanup?
+- Were unknown endings resolved or only deferred?
+- Did the release remain active during cleanup?
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.

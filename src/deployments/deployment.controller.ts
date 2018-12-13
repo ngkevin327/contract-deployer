@@ -279,6 +279,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('rollback-timing')
+  rollbackTiming(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getRollbackTimingSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

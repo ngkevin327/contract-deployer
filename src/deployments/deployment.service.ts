@@ -94,6 +94,10 @@ import {
   buildManifestDriftSummary,
   ManifestDriftSummary,
 } from './manifest-drift-summary';
+import {
+  buildRollbackTimingSummary,
+  RollbackTimingSummary,
+} from './rollback-timing-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -514,6 +518,17 @@ export class DeploymentService {
     });
 
     return buildManifestDriftSummary(deployments);
+  }
+
+  async getRollbackTimingSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<RollbackTimingSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildRollbackTimingSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
