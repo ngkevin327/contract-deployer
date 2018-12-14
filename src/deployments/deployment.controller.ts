@@ -286,6 +286,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('throughput')
+  throughput(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getDeploymentThroughputSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

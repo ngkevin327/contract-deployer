@@ -995,6 +995,80 @@ incident review, release handoff, and day-to-day queue inspection.
 - Were unknown endings resolved or only deferred?
 - Did the release remain active during cleanup?
 
+## Throughput triage
+
+- Use throughput reporting when operators need to decide whether the deployment service is moving work through end-to-end or simply accumulating active rows.
+- `averageCompletionMinutes` shows how long finished work took, while `stalledActiveDeployments` shows whether unfinished work is aging in place.
+- High completed throughput with a small stalled set usually means the service is busy, not necessarily unhealthy.
+- Low completed throughput with rising stalled active work usually means the service is not actually converting queue pressure into outcomes.
+
+## Throughput endpoint
+
+- `GET /deployments/throughput` summarizes completed, failed, active, and stalled deployment flow by environment.
+- `completed` buckets show rows that finished the lifecycle inside the current slice.
+- `stalled-active` buckets show active rows whose transition age suggests they are not moving.
+- Use `byEnvironment` to decide whether the slowdown is local or broad.
+
+## Throughput operator sequence
+
+1. Pull `GET /deployments/throughput` for the affected environment or release window.
+2. Check whether the main problem is low completion, high failure, or stalled active work.
+3. If stalled active work is high, compare against queue saturation and finality lag.
+4. If completions are healthy but failures are high, move to failure and rollback views instead of throughput tuning.
+5. Record whether the service was slow, failing, or merely busy.
+
+## Throughput example response
+
+```json
+{
+  "totalDeployments": 6,
+  "completedDeployments": 3,
+  "failedDeployments": 1,
+  "activeDeployments": 2,
+  "averageCompletionMinutes": 14.7,
+  "stalledActiveDeployments": 1,
+  "byEnvironment": [
+    {
+      "environment": "production",
+      "deploymentCount": 4,
+      "completedDeployments": 2,
+      "failedDeployments": 1,
+      "activeDeployments": 1,
+      "averageCompletionMinutes": 16,
+      "stalledActiveDeployments": 1
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "stalled-active",
+      "deploymentCount": 1,
+      "environments": ["production"]
+    }
+  ]
+}
+```
+
+## Throughput guardrails
+
+- Do not call the system slow only from average completion time if active work is still moving.
+- Do not call the system healthy only from completion count if stalled active work is rising.
+- Do not compare throughput across environments without noting different release mixes.
+- Do not treat stalled active work as identical to failures; the next action may differ sharply.
+
+## Throughput handoff notes
+
+- Record whether the service was busy, slow, or stalled.
+- Record which environment dominated stalled active work.
+- Record whether failures or active stalls were the stronger signal.
+- Record which cross-check confirmed the conclusion.
+
+## Throughput quick questions
+
+- Was active work actually moving?
+- Was throughput low because of failure, stall, or low intake?
+- Did one environment distort the overall average?
+- Did the same slowdown remain after the next sample?
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.

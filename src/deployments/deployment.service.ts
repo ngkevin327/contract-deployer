@@ -98,6 +98,10 @@ import {
   buildRollbackTimingSummary,
   RollbackTimingSummary,
 } from './rollback-timing-summary';
+import {
+  buildDeploymentThroughputSummary,
+  DeploymentThroughputSummary,
+} from './deployment-throughput-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -529,6 +533,17 @@ export class DeploymentService {
     });
 
     return buildRollbackTimingSummary(deployments);
+  }
+
+  async getDeploymentThroughputSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<DeploymentThroughputSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildDeploymentThroughputSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {
