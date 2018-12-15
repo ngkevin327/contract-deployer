@@ -293,6 +293,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('audit-coverage')
+  auditCoverage(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getAuditCoverageSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

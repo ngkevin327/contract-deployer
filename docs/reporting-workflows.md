@@ -1069,6 +1069,31 @@ incident review, release handoff, and day-to-day queue inspection.
 - Did one environment distort the overall average?
 - Did the same slowdown remain after the next sample?
 
+## Audit coverage triage
+
+- Use audit coverage reporting when responders can see deployment rows but still cannot tell whether the row carries enough context to diagnose the next action.
+- `incompleteAuditDeployments` is the main signal that operators may need to open raw audit history too early.
+- `unsigned` rows are not automatically bad; pending rows may legitimately lack signer data.
+- `incomplete` rows are the ones to treat as observability debt during incident response.
+
+## Audit coverage endpoint
+
+- `GET /deployments/audit-coverage` summarizes transition, phase, and signer coverage across the filtered deployment slice.
+- Use it before assuming the incident is confusing because of system behavior; it may be confusing because the row is under-instrumented.
+
+## Audit coverage operator sequence
+
+1. Pull `GET /deployments/audit-coverage` for the affected environment or release.
+2. Check whether incomplete coverage is concentrated in one environment.
+3. If incomplete rows dominate, open raw audit history before retrying or reclassifying failures.
+4. If coverage is healthy, move back to queue, retry, or signer summaries instead of spending more time on observability.
+
+## Audit coverage handoff notes
+
+- Record whether the main gap was missing transitions, missing phase, or missing signer context.
+- Record whether the same gap affected only pending rows or later phases too.
+- Record whether the team treated the issue as observability debt or as a live blocker.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.
