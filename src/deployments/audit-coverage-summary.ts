@@ -6,6 +6,7 @@ export interface AuditCoverageSummary {
   deploymentsWithPhase: number;
   deploymentsWithSigner: number;
   incompleteAuditDeployments: number;
+  latePhaseWithoutSigner: number;
   byEnvironment: Array<{
     environment: string;
     deploymentCount: number;
@@ -13,6 +14,7 @@ export interface AuditCoverageSummary {
     deploymentsWithPhase: number;
     deploymentsWithSigner: number;
     incompleteAuditDeployments: number;
+    latePhaseWithoutSigner: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -33,6 +35,7 @@ export function buildAuditCoverageSummary(
         deploymentsWithPhase: number;
         deploymentsWithSigner: number;
         incompleteAuditDeployments: number;
+        latePhaseWithoutSigner: number;
       }
     >
   >((memo, deployment) => {
@@ -43,6 +46,7 @@ export function buildAuditCoverageSummary(
       deploymentsWithPhase: 0,
       deploymentsWithSigner: 0,
       incompleteAuditDeployments: 0,
+      latePhaseWithoutSigner: 0,
     };
 
     current.deploymentCount += 1;
@@ -61,6 +65,10 @@ export function buildAuditCoverageSummary(
 
     if (isAuditIncomplete(deployment)) {
       current.incompleteAuditDeployments += 1;
+    }
+
+    if (isLatePhaseWithoutSigner(deployment)) {
+      current.latePhaseWithoutSigner += 1;
     }
 
     memo[environment] = current;
@@ -87,6 +95,7 @@ export function buildAuditCoverageSummary(
     deploymentsWithPhase: deployments.filter((deployment) => Boolean(readMetadataString(deployment, 'phase'))).length,
     deploymentsWithSigner: deployments.filter((deployment) => Boolean(deployment.signerKeyId)).length,
     incompleteAuditDeployments: deployments.filter((deployment) => isAuditIncomplete(deployment)).length,
+    latePhaseWithoutSigner: deployments.filter((deployment) => isLatePhaseWithoutSigner(deployment)).length,
     byEnvironment: Object.keys(environmentState)
       .sort()
       .map((environment) => ({
@@ -96,6 +105,7 @@ export function buildAuditCoverageSummary(
         deploymentsWithPhase: environmentState[environment].deploymentsWithPhase,
         deploymentsWithSigner: environmentState[environment].deploymentsWithSigner,
         incompleteAuditDeployments: environmentState[environment].incompleteAuditDeployments,
+        latePhaseWithoutSigner: environmentState[environment].latePhaseWithoutSigner,
       })),
     buckets: Object.keys(bucketState)
       .sort()
@@ -119,6 +129,17 @@ function isAuditIncomplete(deployment: DeploymentRequestEntity): boolean {
   return !deployment.lastTransitionAt
     || !readMetadataString(deployment, 'phase')
     || (!deployment.signerKeyId && readMetadataString(deployment, 'phase') !== 'pending');
+}
+
+function isLatePhaseWithoutSigner(deployment: DeploymentRequestEntity): boolean {
+  const phase = readMetadataString(deployment, 'phase');
+
+  return Boolean(
+    phase
+      && phase !== 'pending'
+      && phase !== 'validating'
+      && !deployment.signerKeyId,
+  );
 }
 
 function classifyAuditBucket(deployment: DeploymentRequestEntity): string {

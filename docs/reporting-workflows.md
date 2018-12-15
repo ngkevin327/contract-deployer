@@ -1094,6 +1094,12 @@ incident review, release handoff, and day-to-day queue inspection.
 - Record whether the same gap affected only pending rows or later phases too.
 - Record whether the team treated the issue as observability debt or as a live blocker.
 
+## Audit coverage interpretation
+
+- `latePhaseWithoutSigner` is more serious than a missing signer on pending rows because it weakens correlation after the request already moved into execution.
+- High incomplete coverage on one environment often means rollout-order instrumentation drift, not a global outage.
+- Healthy coverage does not mean the deployment is healthy; it only means the operator can reason about it from the summary row.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.
