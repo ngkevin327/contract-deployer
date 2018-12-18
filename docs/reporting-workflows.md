@@ -1100,6 +1100,31 @@ incident review, release handoff, and day-to-day queue inspection.
 - High incomplete coverage on one environment often means rollout-order instrumentation drift, not a global outage.
 - Healthy coverage does not mean the deployment is healthy; it only means the operator can reason about it from the summary row.
 
+## Release cadence triage
+
+- Use release cadence reporting when one release seems noisy and operators need to know whether it is expanding broadly, clustering tightly, or jumping between environments.
+- `burstReleases` shows releases that concentrated several deployments into a short window.
+- `multiEnvironmentReleases` shows releases that were already moving across more than one environment in the sampled slice.
+- `shared` cadence is not automatically risky, but it changes how responders compare incidents across environments.
+
+## Release cadence endpoint
+
+- `GET /deployments/release-cadence` summarizes release spread, environment reach, and burstiness.
+- Use it before assuming a release incident is isolated to one environment or one deployment attempt.
+
+## Release cadence operator sequence
+
+1. Pull `GET /deployments/release-cadence` for the affected release window.
+2. Check whether the release is bursty, shared across environments, or steady.
+3. If the release is bursty, compare it against queue and signer pressure before adding more concurrency.
+4. If the release is shared, compare environment-specific symptoms before calling the issue global.
+
+## Release cadence handoff notes
+
+- Record whether the release was bursty or merely broad.
+- Record which environments were already involved.
+- Record whether the cadence shape changed after intervention.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.

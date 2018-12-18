@@ -106,6 +106,10 @@ import {
   AuditCoverageSummary,
   buildAuditCoverageSummary,
 } from './audit-coverage-summary';
+import {
+  buildReleaseCadenceSummary,
+  ReleaseCadenceSummary,
+} from './release-cadence-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -559,6 +563,17 @@ export class DeploymentService {
     });
 
     return buildAuditCoverageSummary(deployments);
+  }
+
+  async getReleaseCadenceSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<ReleaseCadenceSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildReleaseCadenceSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

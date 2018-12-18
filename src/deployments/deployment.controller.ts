@@ -300,6 +300,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('release-cadence')
+  releaseCadence(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getReleaseCadenceSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
