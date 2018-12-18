@@ -35,6 +35,7 @@ describe('buildReleaseCadenceSummary', () => {
       multiEnvironmentReleases: 1,
       averageDeploymentsPerRelease: 2.5,
       burstReleases: 1,
+      productionHeavyReleases: 1,
       byRelease: [
         {
           releaseId: 'rel-1',
@@ -43,6 +44,7 @@ describe('buildReleaseCadenceSummary', () => {
           firstCreatedAt: new Date('2018-12-18T14:00:00.000Z'),
           lastCreatedAt: new Date('2018-12-18T14:20:00.000Z'),
           spreadMinutes: 20,
+          productionDeployments: 1,
           attentionLevel: 'shared',
         },
         {
@@ -52,6 +54,7 @@ describe('buildReleaseCadenceSummary', () => {
           firstCreatedAt: new Date('2018-12-18T14:00:00.000Z'),
           lastCreatedAt: new Date('2018-12-18T14:10:00.000Z'),
           spreadMinutes: 10,
+          productionDeployments: 3,
           attentionLevel: 'burst',
         },
       ],
@@ -84,6 +87,7 @@ describe('buildReleaseCadenceSummary', () => {
       multiEnvironmentReleases: 0,
       averageDeploymentsPerRelease: 1,
       burstReleases: 0,
+      productionHeavyReleases: 0,
       byRelease: [
         {
           releaseId: 'rel-10',
@@ -92,6 +96,7 @@ describe('buildReleaseCadenceSummary', () => {
           firstCreatedAt: new Date('2018-12-18T14:00:00.000Z'),
           lastCreatedAt: new Date('2018-12-18T14:00:00.000Z'),
           spreadMinutes: 0,
+          productionDeployments: 0,
           attentionLevel: 'steady',
         },
       ],
@@ -100,6 +105,48 @@ describe('buildReleaseCadenceSummary', () => {
           bucket: 'non-production',
           deploymentCount: 1,
           releases: ['rel-10'],
+        },
+      ],
+    });
+  });
+
+  it('marks production-heavy releases even when they are not bursty', () => {
+    expect(
+      buildReleaseCadenceSummary([
+        {
+          releaseId: 'rel-20',
+          environment: 'production',
+          createdAt: new Date('2018-12-18T14:00:00.000Z'),
+        },
+        {
+          releaseId: 'rel-20',
+          environment: 'production',
+          createdAt: new Date('2018-12-18T15:00:00.000Z'),
+        },
+      ] as any),
+    ).toEqual({
+      trackedReleases: 1,
+      multiEnvironmentReleases: 0,
+      averageDeploymentsPerRelease: 2,
+      burstReleases: 0,
+      productionHeavyReleases: 1,
+      byRelease: [
+        {
+          releaseId: 'rel-20',
+          deploymentCount: 2,
+          environments: ['production'],
+          firstCreatedAt: new Date('2018-12-18T14:00:00.000Z'),
+          lastCreatedAt: new Date('2018-12-18T15:00:00.000Z'),
+          spreadMinutes: 60,
+          productionDeployments: 2,
+          attentionLevel: 'production-heavy',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'production-active',
+          deploymentCount: 2,
+          releases: ['rel-20'],
         },
       ],
     });

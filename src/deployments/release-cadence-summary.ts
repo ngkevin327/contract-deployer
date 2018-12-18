@@ -5,6 +5,7 @@ export interface ReleaseCadenceSummary {
   multiEnvironmentReleases: number;
   averageDeploymentsPerRelease: number;
   burstReleases: number;
+  productionHeavyReleases: number;
   byRelease: Array<{
     releaseId: string;
     deploymentCount: number;
@@ -12,6 +13,7 @@ export interface ReleaseCadenceSummary {
     firstCreatedAt: Date | null;
     lastCreatedAt: Date | null;
     spreadMinutes: number;
+    productionDeployments: number;
     attentionLevel: string;
   }>;
   buckets: Array<{
@@ -31,6 +33,7 @@ export function buildReleaseCadenceSummary(
         deploymentCount: number;
         environments: Record<string, boolean>;
         createdAt: Date[];
+        productionDeployments: number;
       }
     >
   >((memo, deployment) => {
@@ -39,11 +42,17 @@ export function buildReleaseCadenceSummary(
       deploymentCount: 0,
       environments: {},
       createdAt: [],
+      productionDeployments: 0,
     };
 
     current.deploymentCount += 1;
     current.environments[deployment.environment || 'unknown'] = true;
     current.createdAt.push(deployment.createdAt);
+
+    if (deployment.environment === 'production') {
+      current.productionDeployments += 1;
+    }
+
     memo[releaseId] = current;
     return memo;
   }, {});
@@ -75,7 +84,13 @@ export function buildReleaseCadenceSummary(
         firstCreatedAt: ordered[0] || null,
         lastCreatedAt: ordered[ordered.length - 1] || null,
         spreadMinutes,
-        attentionLevel: classifyReleaseCadence(state.deploymentCount, Object.keys(state.environments).length, spreadMinutes),
+        productionDeployments: state.productionDeployments,
+        attentionLevel: classifyReleaseCadence(
+          state.deploymentCount,
+          Object.keys(state.environments).length,
+          spreadMinutes,
+          state.productionDeployments,
+        ),
       };
     });
 
@@ -84,6 +99,7 @@ export function buildReleaseCadenceSummary(
     multiEnvironmentReleases: releases.filter((release) => release.environments.length > 1).length,
     averageDeploymentsPerRelease: average(releases.map((release) => release.deploymentCount)),
     burstReleases: releases.filter((release) => release.deploymentCount >= 3 && release.spreadMinutes <= 15).length,
+    productionHeavyReleases: releases.filter((release) => release.productionDeployments >= 2).length,
     byRelease: releases,
     buckets: Object.keys(bucketState)
       .sort()
@@ -107,9 +123,14 @@ function classifyReleaseCadence(
   deploymentCount: number,
   environmentCount: number,
   spreadMinutes: number,
+  productionDeployments: number,
 ): string {
   if (deploymentCount >= 3 && spreadMinutes <= 15) {
     return 'burst';
+  }
+
+  if (productionDeployments >= 2) {
+    return 'production-heavy';
   }
 
   if (environmentCount > 1) {

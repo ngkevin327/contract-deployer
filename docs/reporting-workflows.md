@@ -1125,6 +1125,12 @@ incident review, release handoff, and day-to-day queue inspection.
 - Record which environments were already involved.
 - Record whether the cadence shape changed after intervention.
 
+## Release cadence interpretation
+
+- `productionHeavyReleases` highlights releases already doing significant work in production even if they are not technically bursty.
+- A `production-heavy` cadence often deserves more caution than a shared non-production cadence.
+- If a release is both shared and production-heavy across samples, capture that explicitly before treating the issue as local.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.
