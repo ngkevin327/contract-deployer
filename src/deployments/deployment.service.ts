@@ -110,6 +110,10 @@ import {
   buildReleaseCadenceSummary,
   ReleaseCadenceSummary,
 } from './release-cadence-summary';
+import {
+  buildFailureRecoverySummary,
+  FailureRecoverySummary,
+} from './failure-recovery-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -574,6 +578,18 @@ export class DeploymentService {
     });
 
     return buildReleaseCadenceSummary(deployments);
+  }
+
+  async getFailureRecoverySummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<FailureRecoverySummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+    const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
+
+    return buildFailureRecoverySummary(deployments, maxAttempts);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

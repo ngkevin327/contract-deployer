@@ -307,6 +307,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('failure-recovery')
+  failureRecovery(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getFailureRecoverySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

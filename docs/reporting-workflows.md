@@ -1131,6 +1131,25 @@ incident review, release handoff, and day-to-day queue inspection.
 - A `production-heavy` cadence often deserves more caution than a shared non-production cadence.
 - If a release is both shared and production-heavy across samples, capture that explicitly before treating the issue as local.
 
+## Failure recovery triage
+
+- Use failure recovery reporting when the failed set is growing and responders need to know whether those failures are actually recoverable, already recovered, or effectively dead-ended.
+- `pendingRecoveryDeployments` is the working set that may still justify targeted retry or operator attention.
+- `exhaustedRecoveries` means the failed set is retryable in theory but no longer inside the normal attempt budget.
+- `recoveredDeployments` is useful for proving that the incident class is movable, not just that it exists.
+
+## Failure recovery endpoint
+
+- `GET /deployments/failure-recovery` summarizes recovery posture by failure category and retry budget state.
+- Use it after failure rollup but before changing retry behavior broadly.
+
+## Failure recovery operator sequence
+
+1. Pull `GET /deployments/failure-recovery` for the affected environment or failure category.
+2. Check whether the problem is mainly pending recovery, exhausted recovery, or blocked failures.
+3. If recovered rows already exist in the same category, compare their path before declaring the category unrecoverable.
+4. If exhaustion dominates, compare the same slice against retry exhaustion and rollback timing before raising the retry budget.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.
