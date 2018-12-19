@@ -1150,6 +1150,12 @@ incident review, release handoff, and day-to-day queue inspection.
 3. If recovered rows already exist in the same category, compare their path before declaring the category unrecoverable.
 4. If exhaustion dominates, compare the same slice against retry exhaustion and rollback timing before raising the retry budget.
 
+## Failure recovery interpretation
+
+- `blockedFailures` means policy, approval, or some other rule is stopping recovery before the retry budget even matters.
+- A category with both recovered and exhausted rows usually needs tighter targeting rather than a blanket retry decision.
+- If recovered rows exist but pending recovery is still rising, the category is movable but the intervention path is lagging.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.

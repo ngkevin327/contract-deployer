@@ -6,12 +6,14 @@ export interface FailureRecoverySummary {
   recoveredDeployments: number;
   pendingRecoveryDeployments: number;
   exhaustedRecoveries: number;
+  blockedFailures: number;
   byFailureCategory: Array<{
     category: string;
     deploymentCount: number;
     recoveredDeployments: number;
     retryableFailures: number;
     exhaustedRecoveries: number;
+    blockedFailures: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -33,6 +35,7 @@ export function buildFailureRecoverySummary(
         recoveredDeployments: number;
         retryableFailures: number;
         exhaustedRecoveries: number;
+        blockedFailures: number;
       }
     >
   >((memo, deployment) => {
@@ -42,6 +45,7 @@ export function buildFailureRecoverySummary(
       recoveredDeployments: 0,
       retryableFailures: 0,
       exhaustedRecoveries: 0,
+      blockedFailures: 0,
     };
 
     current.deploymentCount += 1;
@@ -56,6 +60,10 @@ export function buildFailureRecoverySummary(
 
     if (isExhaustedRecovery(deployment, maxAttempts)) {
       current.exhaustedRecoveries += 1;
+    }
+
+    if (classifyRecoveryBucket(deployment, maxAttempts) === 'blocked') {
+      current.blockedFailures += 1;
     }
 
     memo[category] = current;
@@ -83,6 +91,7 @@ export function buildFailureRecoverySummary(
     recoveredDeployments: failedDeployments.filter((deployment) => readMetadataBoolean(deployment, 'recoveredFromFailure')).length,
     pendingRecoveryDeployments: failedDeployments.filter((deployment) => classifyRecoveryBucket(deployment, maxAttempts) === 'pending-recovery').length,
     exhaustedRecoveries: failedDeployments.filter((deployment) => isExhaustedRecovery(deployment, maxAttempts)).length,
+    blockedFailures: failedDeployments.filter((deployment) => classifyRecoveryBucket(deployment, maxAttempts) === 'blocked').length,
     byFailureCategory: Object.keys(categoryState)
       .sort()
       .map((category) => ({
@@ -91,6 +100,7 @@ export function buildFailureRecoverySummary(
         recoveredDeployments: categoryState[category].recoveredDeployments,
         retryableFailures: categoryState[category].retryableFailures,
         exhaustedRecoveries: categoryState[category].exhaustedRecoveries,
+        blockedFailures: categoryState[category].blockedFailures,
       })),
     buckets: Object.keys(bucketState)
       .sort()

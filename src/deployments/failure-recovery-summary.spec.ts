@@ -39,6 +39,7 @@ describe('buildFailureRecoverySummary', () => {
       recoveredDeployments: 1,
       pendingRecoveryDeployments: 0,
       exhaustedRecoveries: 1,
+      blockedFailures: 1,
       byFailureCategory: [
         {
           category: 'approval',
@@ -46,6 +47,7 @@ describe('buildFailureRecoverySummary', () => {
           recoveredDeployments: 0,
           retryableFailures: 0,
           exhaustedRecoveries: 0,
+          blockedFailures: 1,
         },
         {
           category: 'rpc',
@@ -53,6 +55,7 @@ describe('buildFailureRecoverySummary', () => {
           recoveredDeployments: 1,
           retryableFailures: 2,
           exhaustedRecoveries: 1,
+          blockedFailures: 0,
         },
       ],
       buckets: [
@@ -94,6 +97,7 @@ describe('buildFailureRecoverySummary', () => {
       recoveredDeployments: 0,
       pendingRecoveryDeployments: 1,
       exhaustedRecoveries: 0,
+      blockedFailures: 0,
       byFailureCategory: [
         {
           category: 'kms',
@@ -101,6 +105,7 @@ describe('buildFailureRecoverySummary', () => {
           recoveredDeployments: 0,
           retryableFailures: 1,
           exhaustedRecoveries: 0,
+          blockedFailures: 0,
         },
       ],
       buckets: [
