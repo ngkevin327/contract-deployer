@@ -6,6 +6,7 @@ describe('buildValidationDriftSummary', () => {
       buildValidationDriftSummary([
         {
           releaseId: 'rel-1',
+          environment: 'production',
           metadata: {
             validationResult: 'passed',
             validationMode: 'strict',
@@ -13,6 +14,7 @@ describe('buildValidationDriftSummary', () => {
         },
         {
           releaseId: 'rel-1',
+          environment: 'production',
           metadata: {
             validationResult: 'warning',
             validationMode: 'strict',
@@ -20,6 +22,7 @@ describe('buildValidationDriftSummary', () => {
         },
         {
           releaseId: 'rel-2',
+          environment: 'staging',
           metadata: {
             validationResult: 'passed',
             validationMode: 'strict',
@@ -31,10 +34,12 @@ describe('buildValidationDriftSummary', () => {
       driftedReleases: 1,
       driftedDeployments: 2,
       missingValidationResults: 0,
+      productionDriftedDeployments: 2,
       byRelease: [
         {
           releaseId: 'rel-1',
           deploymentCount: 2,
+          environments: ['production'],
           validationResults: ['passed', 'warning'],
           validationModes: ['strict'],
           missingValidationResults: 0,
@@ -43,10 +48,25 @@ describe('buildValidationDriftSummary', () => {
         {
           releaseId: 'rel-2',
           deploymentCount: 1,
+          environments: ['staging'],
           validationResults: ['passed'],
           validationModes: ['strict'],
           missingValidationResults: 0,
           attentionLevel: 'steady',
+        },
+      ],
+      byEnvironment: [
+        {
+          environment: 'production',
+          deploymentCount: 2,
+          driftedDeployments: 2,
+          missingValidationResults: 0,
+        },
+        {
+          environment: 'staging',
+          deploymentCount: 1,
+          driftedDeployments: 0,
+          missingValidationResults: 0,
         },
       ],
       buckets: [
@@ -69,6 +89,7 @@ describe('buildValidationDriftSummary', () => {
       buildValidationDriftSummary([
         {
           releaseId: 'rel-10',
+          environment: 'staging',
           metadata: {
             validationMode: 'lenient',
           },
@@ -79,14 +100,24 @@ describe('buildValidationDriftSummary', () => {
       driftedReleases: 0,
       driftedDeployments: 0,
       missingValidationResults: 1,
+      productionDriftedDeployments: 0,
       byRelease: [
         {
           releaseId: 'rel-10',
           deploymentCount: 1,
+          environments: ['staging'],
           validationResults: [],
           validationModes: ['lenient'],
           missingValidationResults: 1,
           attentionLevel: 'watch',
+        },
+      ],
+      byEnvironment: [
+        {
+          environment: 'staging',
+          deploymentCount: 1,
+          driftedDeployments: 0,
+          missingValidationResults: 1,
         },
       ],
       buckets: [

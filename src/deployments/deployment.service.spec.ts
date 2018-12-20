@@ -2118,15 +2118,32 @@ describe('DeploymentService', () => {
       driftedReleases: 1,
       driftedDeployments: 2,
       missingValidationResults: 1,
+      productionDriftedDeployments: 0,
       byRelease: [
         expect.objectContaining({
           releaseId: 'rel-validation-1',
+          environments: ['staging'],
           attentionLevel: 'critical',
         }),
         expect.objectContaining({
           releaseId: 'rel-validation-2',
+          environments: ['production'],
           attentionLevel: 'watch',
         }),
+      ],
+      byEnvironment: [
+        {
+          environment: 'production',
+          deploymentCount: 1,
+          driftedDeployments: 0,
+          missingValidationResults: 1,
+        },
+        {
+          environment: 'staging',
+          deploymentCount: 2,
+          driftedDeployments: 2,
+          missingValidationResults: 0,
+        },
       ],
       buckets: [
         {

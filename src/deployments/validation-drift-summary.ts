@@ -5,13 +5,21 @@ export interface ValidationDriftSummary {
   driftedReleases: number;
   driftedDeployments: number;
   missingValidationResults: number;
+  productionDriftedDeployments: number;
   byRelease: Array<{
     releaseId: string;
     deploymentCount: number;
+    environments: string[];
     validationResults: string[];
     validationModes: string[];
     missingValidationResults: number;
     attentionLevel: string;
+  }>;
+  byEnvironment: Array<{
+    environment: string;
+    deploymentCount: number;
+    driftedDeployments: number;
+    missingValidationResults: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -28,6 +36,7 @@ export function buildValidationDriftSummary(
       string,
       {
         deploymentCount: number;
+        environments: Record<string, boolean>;
         validationResults: Record<string, boolean>;
         validationModes: Record<string, boolean>;
         missingValidationResults: number;
@@ -37,6 +46,7 @@ export function buildValidationDriftSummary(
     const releaseId = deployment.releaseId || 'unknown-release';
     const current = memo[releaseId] || {
       deploymentCount: 0,
+      environments: {},
       validationResults: {},
       validationModes: {},
       missingValidationResults: 0,
@@ -45,6 +55,7 @@ export function buildValidationDriftSummary(
     const validationMode = readMetadataString(deployment, 'validationMode');
 
     current.deploymentCount += 1;
+    current.environments[deployment.environment || 'unknown'] = true;
 
     if (validationResult) {
       current.validationResults[validationResult] = true;
@@ -59,6 +70,25 @@ export function buildValidationDriftSummary(
     memo[releaseId] = current;
     return memo;
   }, {});
+  const environmentState = deployments.reduce<
+    Record<string, { deploymentCount: number; driftedDeployments: number; missingValidationResults: number }>
+  >((memo, deployment) => {
+    const environment = deployment.environment || 'unknown';
+    const current = memo[environment] || {
+      deploymentCount: 0,
+      driftedDeployments: 0,
+      missingValidationResults: 0,
+    };
+
+    current.deploymentCount += 1;
+
+    if (!readMetadataString(deployment, 'validationResult')) {
+      current.missingValidationResults += 1;
+    }
+
+    memo[environment] = current;
+    return memo;
+  }, {});
   const releaseRows = Object.keys(releaseState)
     .sort()
     .map((releaseId) => {
@@ -69,6 +99,7 @@ export function buildValidationDriftSummary(
       return {
         releaseId,
         deploymentCount: state.deploymentCount,
+        environments: Object.keys(state.environments).sort(),
         validationResults,
         validationModes,
         missingValidationResults: state.missingValidationResults,
@@ -79,6 +110,23 @@ export function buildValidationDriftSummary(
         ),
       };
     });
+  const driftedReleaseIds = releaseRows
+    .filter((release) => release.attentionLevel === 'critical')
+    .reduce<Record<string, boolean>>((memo, release) => {
+      memo[release.releaseId] = true;
+      return memo;
+    }, {});
+
+  deployments.forEach((deployment) => {
+    const releaseId = deployment.releaseId || 'unknown-release';
+
+    if (!driftedReleaseIds[releaseId]) {
+      return;
+    }
+
+    const environment = deployment.environment || 'unknown';
+    environmentState[environment].driftedDeployments += 1;
+  });
   const bucketState = releaseRows.reduce<
     Record<string, { deploymentCount: number; releases: Record<string, boolean> }>
   >((memo, release) => {
@@ -103,7 +151,20 @@ export function buildValidationDriftSummary(
       (sum, release) => sum + release.missingValidationResults,
       0,
     ),
+    productionDriftedDeployments: deployments.filter(
+      (deployment) =>
+        deployment.environment === 'production' &&
+        driftedReleaseIds[deployment.releaseId || 'unknown-release'],
+    ).length,
     byRelease: releaseRows,
+    byEnvironment: Object.keys(environmentState)
+      .sort()
+      .map((environment) => ({
+        environment,
+        deploymentCount: environmentState[environment].deploymentCount,
+        driftedDeployments: environmentState[environment].driftedDeployments,
+        missingValidationResults: environmentState[environment].missingValidationResults,
+      })),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
