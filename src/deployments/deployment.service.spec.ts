@@ -2074,6 +2074,75 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('summarizes validation drift by release', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-validation-1',
+        releaseId: 'rel-validation-1',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        metadata: {
+          validationResult: 'passed',
+          validationMode: 'strict',
+        },
+        createdAt: new Date('2018-11-08T08:00:00.000Z'),
+      },
+      {
+        id: 'dep-validation-2',
+        releaseId: 'rel-validation-1',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
+        metadata: {
+          validationResult: 'warning',
+          validationMode: 'strict',
+        },
+        createdAt: new Date('2018-11-08T08:05:00.000Z'),
+      },
+      {
+        id: 'dep-validation-3',
+        releaseId: 'rel-validation-2',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
+        metadata: {
+          validationMode: 'strict',
+        },
+        createdAt: new Date('2018-11-08T08:10:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getValidationDriftSummary()).resolves.toEqual({
+      trackedReleases: 2,
+      driftedReleases: 1,
+      driftedDeployments: 2,
+      missingValidationResults: 1,
+      byRelease: [
+        expect.objectContaining({
+          releaseId: 'rel-validation-1',
+          attentionLevel: 'critical',
+        }),
+        expect.objectContaining({
+          releaseId: 'rel-validation-2',
+          attentionLevel: 'watch',
+        }),
+      ],
+      buckets: [
+        {
+          bucket: 'critical',
+          deploymentCount: 2,
+          releases: ['rel-validation-1'],
+        },
+        {
+          bucket: 'watch',
+          deploymentCount: 1,
+          releases: ['rel-validation-2'],
+        },
+      ],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {

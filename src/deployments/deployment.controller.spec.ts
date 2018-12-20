@@ -1145,4 +1145,45 @@ describe('DeploymentController', () => {
     ]);
     expect(deploymentService.listApprovalQueue).toHaveBeenCalledWith(12);
   });
+
+  it('returns validation drift summary with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listApprovalQueue: jest.fn(),
+      listSummaries: jest.fn(),
+      getValidationDriftSummary: jest.fn().mockResolvedValue({
+        trackedReleases: 2,
+        driftedReleases: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+      { inspectDrainQueue: jest.fn() } as any,
+    );
+
+    await expect(
+      controller.validationDrift({
+        releaseId: 'rel-17' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      trackedReleases: 2,
+      driftedReleases: 1,
+    });
+    expect(deploymentService.getValidationDriftSummary).toHaveBeenCalledWith({
+      releaseId: 'rel-17',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
 });

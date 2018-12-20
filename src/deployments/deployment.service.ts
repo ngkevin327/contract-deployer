@@ -114,6 +114,10 @@ import {
   buildFailureRecoverySummary,
   FailureRecoverySummary,
 } from './failure-recovery-summary';
+import {
+  buildValidationDriftSummary,
+  ValidationDriftSummary,
+} from './validation-drift-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -590,6 +594,17 @@ export class DeploymentService {
     const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
 
     return buildFailureRecoverySummary(deployments, maxAttempts);
+  }
+
+  async getValidationDriftSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<ValidationDriftSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildValidationDriftSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

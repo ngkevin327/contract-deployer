@@ -314,6 +314,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('validation-drift')
+  validationDrift(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getValidationDriftSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
