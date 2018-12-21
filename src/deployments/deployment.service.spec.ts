@@ -2202,6 +2202,7 @@ describe('DeploymentService', () => {
       overrideApprovals: 2,
       missingOverrideReasons: 1,
       productionOverrides: 2,
+      attentionEnvironments: 1,
       byApprover: [
         expect.objectContaining({
           approvedBy: 'alex',
@@ -2211,6 +2212,22 @@ describe('DeploymentService', () => {
           approvedBy: 'sam',
           attentionLevel: 'critical',
         }),
+      ],
+      byEnvironment: [
+        {
+          environment: 'production',
+          approvedDeployments: 2,
+          overrideApprovals: 2,
+          missingOverrideReasons: 1,
+          attentionLevel: 'critical',
+        },
+        {
+          environment: 'staging',
+          approvedDeployments: 1,
+          overrideApprovals: 0,
+          missingOverrideReasons: 0,
+          attentionLevel: 'steady',
+        },
       ],
       buckets: [
         {

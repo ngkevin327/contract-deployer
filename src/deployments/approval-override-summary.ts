@@ -5,12 +5,20 @@ export interface ApprovalOverrideSummary {
   overrideApprovals: number;
   missingOverrideReasons: number;
   productionOverrides: number;
+  attentionEnvironments: number;
   byApprover: Array<{
     approvedBy: string;
     deploymentCount: number;
     overrideApprovals: number;
     missingOverrideReasons: number;
     environments: string[];
+    attentionLevel: string;
+  }>;
+  byEnvironment: Array<{
+    environment: string;
+    approvedDeployments: number;
+    overrideApprovals: number;
+    missingOverrideReasons: number;
     attentionLevel: string;
   }>;
   buckets: Array<{
@@ -58,6 +66,29 @@ export function buildApprovalOverrideSummary(
     memo[approvedBy] = current;
     return memo;
   }, {});
+  const environmentState = approvedDeployments.reduce<
+    Record<string, { approvedDeployments: number; overrideApprovals: number; missingOverrideReasons: number }>
+  >((memo, deployment) => {
+    const environment = deployment.environment || 'unknown';
+    const current = memo[environment] || {
+      approvedDeployments: 0,
+      overrideApprovals: 0,
+      missingOverrideReasons: 0,
+    };
+
+    current.approvedDeployments += 1;
+
+    if (readMetadataBoolean(deployment, 'approvedWithOverride')) {
+      current.overrideApprovals += 1;
+
+      if (!deployment.approvalOverrideReason) {
+        current.missingOverrideReasons += 1;
+      }
+    }
+
+    memo[environment] = current;
+    return memo;
+  }, {});
   const approvers = Object.keys(approverState)
     .sort()
     .map((approvedBy) => {
@@ -75,6 +106,18 @@ export function buildApprovalOverrideSummary(
         ),
       };
     });
+  const environmentRows = Object.keys(environmentState)
+    .sort()
+    .map((environment) => ({
+      environment,
+      approvedDeployments: environmentState[environment].approvedDeployments,
+      overrideApprovals: environmentState[environment].overrideApprovals,
+      missingOverrideReasons: environmentState[environment].missingOverrideReasons,
+      attentionLevel: classifyAttentionLevel(
+        environmentState[environment].overrideApprovals,
+        environmentState[environment].missingOverrideReasons,
+      ),
+    }));
   const bucketState = approvers.reduce<
     Record<string, { deploymentCount: number; approvers: Record<string, boolean> }>
   >((memo, approver) => {
@@ -102,7 +145,9 @@ export function buildApprovalOverrideSummary(
         deployment.environment === 'production' &&
         readMetadataBoolean(deployment, 'approvedWithOverride'),
     ).length,
+    attentionEnvironments: environmentRows.filter((environment) => environment.attentionLevel !== 'steady').length,
     byApprover: approvers,
+    byEnvironment: environmentRows,
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({

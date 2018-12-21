@@ -35,6 +35,7 @@ describe('buildApprovalOverrideSummary', () => {
       overrideApprovals: 2,
       missingOverrideReasons: 1,
       productionOverrides: 2,
+      attentionEnvironments: 1,
       byApprover: [
         {
           approvedBy: 'alex',
@@ -51,6 +52,22 @@ describe('buildApprovalOverrideSummary', () => {
           missingOverrideReasons: 1,
           environments: ['production'],
           attentionLevel: 'critical',
+        },
+      ],
+      byEnvironment: [
+        {
+          environment: 'production',
+          approvedDeployments: 2,
+          overrideApprovals: 2,
+          missingOverrideReasons: 1,
+          attentionLevel: 'critical',
+        },
+        {
+          environment: 'staging',
+          approvedDeployments: 1,
+          overrideApprovals: 0,
+          missingOverrideReasons: 0,
+          attentionLevel: 'steady',
         },
       ],
       buckets: [
@@ -85,7 +102,9 @@ describe('buildApprovalOverrideSummary', () => {
       overrideApprovals: 0,
       missingOverrideReasons: 0,
       productionOverrides: 0,
+      attentionEnvironments: 0,
       byApprover: [],
+      byEnvironment: [],
       buckets: [],
     });
   });
