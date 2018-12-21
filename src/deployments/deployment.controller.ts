@@ -321,6 +321,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('approval-overrides')
+  approvalOverrides(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getApprovalOverrideSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

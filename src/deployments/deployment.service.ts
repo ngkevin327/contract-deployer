@@ -111,6 +111,10 @@ import {
   ReleaseCadenceSummary,
 } from './release-cadence-summary';
 import {
+  ApprovalOverrideSummary,
+  buildApprovalOverrideSummary,
+} from './approval-override-summary';
+import {
   buildFailureRecoverySummary,
   FailureRecoverySummary,
 } from './failure-recovery-summary';
@@ -605,6 +609,17 @@ export class DeploymentService {
     });
 
     return buildValidationDriftSummary(deployments);
+  }
+
+  async getApprovalOverrideSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<ApprovalOverrideSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildApprovalOverrideSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

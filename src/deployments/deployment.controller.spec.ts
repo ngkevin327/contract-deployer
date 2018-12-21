@@ -1186,4 +1186,47 @@ describe('DeploymentController', () => {
       limit: undefined,
     });
   });
+
+  it('returns approval override summary with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listApprovalQueue: jest.fn(),
+      listSummaries: jest.fn(),
+      getApprovalOverrideSummary: jest.fn().mockResolvedValue({
+        approvedDeployments: 4,
+        overrideApprovals: 2,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+      { inspectDrainQueue: jest.fn() } as any,
+    );
+
+    await expect(
+      controller.approvalOverrides({
+        approvedWithOverride: 'true' as any,
+        environment: 'production' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      approvedDeployments: 4,
+      overrideApprovals: 2,
+    });
+    expect(deploymentService.getApprovalOverrideSummary).toHaveBeenCalledWith({
+      approvedWithOverride: true,
+      environment: 'production',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
 });

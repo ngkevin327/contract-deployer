@@ -2160,6 +2160,73 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('summarizes approval overrides by approver', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-override-1',
+        approvedBy: 'alex',
+        approvalOverrideReason: 'expedited release train',
+        environment: DeploymentEnvironment.Production,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: true,
+        },
+        createdAt: new Date('2018-11-09T08:00:00.000Z'),
+      },
+      {
+        id: 'dep-override-2',
+        approvedBy: 'alex',
+        approvalOverrideReason: null,
+        environment: DeploymentEnvironment.Staging,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: false,
+        },
+        createdAt: new Date('2018-11-09T08:05:00.000Z'),
+      },
+      {
+        id: 'dep-override-3',
+        approvedBy: 'sam',
+        approvalOverrideReason: null,
+        environment: DeploymentEnvironment.Production,
+        metadata: {
+          approvalStatus: 'approved',
+          approvedWithOverride: true,
+        },
+        createdAt: new Date('2018-11-09T08:10:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getApprovalOverrideSummary()).resolves.toEqual({
+      approvedDeployments: 3,
+      overrideApprovals: 2,
+      missingOverrideReasons: 1,
+      productionOverrides: 2,
+      byApprover: [
+        expect.objectContaining({
+          approvedBy: 'alex',
+          attentionLevel: 'watch',
+        }),
+        expect.objectContaining({
+          approvedBy: 'sam',
+          attentionLevel: 'critical',
+        }),
+      ],
+      buckets: [
+        {
+          bucket: 'critical',
+          deploymentCount: 1,
+          approvers: ['sam'],
+        },
+        {
+          bucket: 'watch',
+          deploymentCount: 2,
+          approvers: ['alex'],
+        },
+      ],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {
