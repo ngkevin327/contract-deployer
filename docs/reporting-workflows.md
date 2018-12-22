@@ -1156,6 +1156,34 @@ incident review, release handoff, and day-to-day queue inspection.
 - A category with both recovered and exhausted rows usually needs tighter targeting rather than a blanket retry decision.
 - If recovered rows exist but pending recovery is still rising, the category is movable but the intervention path is lagging.
 
+## Validation drift triage
+
+- Use `GET /deployments/validation-drift` when the same release looks inconsistent before broadcast.
+- Treat mixed validation results inside one release as a release-shape problem before treating it as worker failure.
+- Missing validation results should be treated as instrumentation debt during a hot release because they hide whether the release is genuinely drifting.
+- `productionDriftedDeployments` is the fastest signal that the inconsistency has already reached the riskiest environment.
+
+## Validation drift handoff notes
+
+- Record the release ID and whether the drift came from mixed validation results or mixed validation modes.
+- Record whether production carried any of the drifted deployments.
+- Record whether missing validation results were historical or part of the current release train.
+- Compare the same release against manifest drift before broad retries.
+
+## Approval override triage
+
+- Use `GET /deployments/approval-overrides` when responders suspect the release process is bypassing normal review too often.
+- Missing override reasons are more urgent than override volume by itself because they weaken the audit trail for later review.
+- `attentionEnvironments` tells operators whether the override pattern is isolated or already spreading between staging and production.
+- A watch-level approver pattern may be acceptable for one hotfix, but repeated critical rows need explicit follow-up.
+
+## Approval override handoff notes
+
+- Record the primary approver, environment, and whether the override reason was captured.
+- Record whether override usage was concentrated in production.
+- Record whether the same approver carried both routine approvals and exception approvals in the same slice.
+- Re-check the same scope after release coordination changes instead of assuming the pattern self-corrected.
+
 ## Combined signer and approval guardrails
 
 - Do not blame KMS for slow preparation until approval timing and queue position are ruled out.
