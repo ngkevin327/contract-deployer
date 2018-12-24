@@ -2249,6 +2249,7 @@ describe('DeploymentService', () => {
       {
         id: 'dep-completion-window-1',
         environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
         status: DeploymentStatus.Succeeded,
         metadata: {
           confirmedAt: '2018-11-10T09:18:00.000Z',
@@ -2258,6 +2259,7 @@ describe('DeploymentService', () => {
       {
         id: 'dep-completion-window-2',
         environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
         status: DeploymentStatus.Failed,
         metadata: {},
         updatedAt: new Date('2018-11-10T10:40:00.000Z'),
@@ -2266,6 +2268,7 @@ describe('DeploymentService', () => {
       {
         id: 'dep-completion-window-3',
         environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
         status: DeploymentStatus.Failed,
         metadata: {},
         createdAt: new Date('2018-11-10T11:00:00.000Z'),
@@ -2277,6 +2280,7 @@ describe('DeploymentService', () => {
       averageCompletionMinutes: 29,
       slowCompletions: 1,
       unknownCompletionTimes: 1,
+      productionSlowCompletions: 1,
       byEnvironment: [
         {
           environment: 'production',
@@ -2289,6 +2293,20 @@ describe('DeploymentService', () => {
           environment: 'staging',
           deploymentCount: 1,
           averageCompletionMinutes: 0,
+          slowCompletions: 0,
+          unknownCompletionTimes: 1,
+        },
+      ],
+      byNetwork: [
+        {
+          network: 'mainnet',
+          deploymentCount: 2,
+          slowCompletions: 1,
+          unknownCompletionTimes: 0,
+        },
+        {
+          network: 'rinkeby',
+          deploymentCount: 1,
           slowCompletions: 0,
           unknownCompletionTimes: 1,
         },

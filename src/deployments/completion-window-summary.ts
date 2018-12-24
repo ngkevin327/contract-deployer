@@ -5,10 +5,17 @@ export interface CompletionWindowSummary {
   averageCompletionMinutes: number;
   slowCompletions: number;
   unknownCompletionTimes: number;
+  productionSlowCompletions: number;
   byEnvironment: Array<{
     environment: string;
     deploymentCount: number;
     averageCompletionMinutes: number;
+    slowCompletions: number;
+    unknownCompletionTimes: number;
+  }>;
+  byNetwork: Array<{
+    network: string;
+    deploymentCount: number;
     slowCompletions: number;
     unknownCompletionTimes: number;
   }>;
@@ -49,6 +56,28 @@ export function buildCompletionWindowSummary(
     }
 
     memo[environment] = current;
+    return memo;
+  }, {});
+  const networkState = completed.reduce<
+    Record<string, { deploymentCount: number; slowCompletions: number; unknownCompletionTimes: number }>
+  >((memo, deployment) => {
+    const network = deployment.network || 'unknown';
+    const current = memo[network] || {
+      deploymentCount: 0,
+      slowCompletions: 0,
+      unknownCompletionTimes: 0,
+    };
+    const durationMinutes = readCompletionMinutes(deployment);
+
+    current.deploymentCount += 1;
+
+    if (durationMinutes === null) {
+      current.unknownCompletionTimes += 1;
+    } else if (durationMinutes >= 30) {
+      current.slowCompletions += 1;
+    }
+
+    memo[network] = current;
     return memo;
   }, {});
   const environmentRows = Object.keys(environmentState)
@@ -93,7 +122,20 @@ export function buildCompletionWindowSummary(
       return durationMinutes !== null && durationMinutes >= 30;
     }).length,
     unknownCompletionTimes: completed.filter((deployment) => readCompletionMinutes(deployment) === null).length,
+    productionSlowCompletions: completed.filter((deployment) => {
+      const durationMinutes = readCompletionMinutes(deployment);
+
+      return deployment.environment === 'production' && durationMinutes !== null && durationMinutes >= 30;
+    }).length,
     byEnvironment: environmentRows,
+    byNetwork: Object.keys(networkState)
+      .sort()
+      .map((network) => ({
+        network,
+        deploymentCount: networkState[network].deploymentCount,
+        slowCompletions: networkState[network].slowCompletions,
+        unknownCompletionTimes: networkState[network].unknownCompletionTimes,
+      })),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
