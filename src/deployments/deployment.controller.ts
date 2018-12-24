@@ -328,6 +328,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('completion-window')
+  completionWindow(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getCompletionWindowSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

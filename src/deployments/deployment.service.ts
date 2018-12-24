@@ -43,6 +43,10 @@ import {
   CompletionSignalSummary,
 } from './completion-signal-summary';
 import {
+  buildCompletionWindowSummary,
+  CompletionWindowSummary,
+} from './completion-window-summary';
+import {
   ApprovalExpirySummary,
   buildApprovalExpirySummary,
 } from './approval-expiry-summary';
@@ -620,6 +624,17 @@ export class DeploymentService {
     });
 
     return buildApprovalOverrideSummary(deployments);
+  }
+
+  async getCompletionWindowSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<CompletionWindowSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildCompletionWindowSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

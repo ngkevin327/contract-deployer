@@ -2244,6 +2244,70 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('summarizes completion windows by environment', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-completion-window-1',
+        environment: DeploymentEnvironment.Production,
+        status: DeploymentStatus.Succeeded,
+        metadata: {
+          confirmedAt: '2018-11-10T09:18:00.000Z',
+        },
+        createdAt: new Date('2018-11-10T09:00:00.000Z'),
+      },
+      {
+        id: 'dep-completion-window-2',
+        environment: DeploymentEnvironment.Production,
+        status: DeploymentStatus.Failed,
+        metadata: {},
+        updatedAt: new Date('2018-11-10T10:40:00.000Z'),
+        createdAt: new Date('2018-11-10T10:00:00.000Z'),
+      },
+      {
+        id: 'dep-completion-window-3',
+        environment: DeploymentEnvironment.Staging,
+        status: DeploymentStatus.Failed,
+        metadata: {},
+        createdAt: new Date('2018-11-10T11:00:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getCompletionWindowSummary()).resolves.toEqual({
+      completedDeployments: 3,
+      averageCompletionMinutes: 29,
+      slowCompletions: 1,
+      unknownCompletionTimes: 1,
+      byEnvironment: [
+        {
+          environment: 'production',
+          deploymentCount: 2,
+          averageCompletionMinutes: 29,
+          slowCompletions: 1,
+          unknownCompletionTimes: 0,
+        },
+        {
+          environment: 'staging',
+          deploymentCount: 1,
+          averageCompletionMinutes: 0,
+          slowCompletions: 0,
+          unknownCompletionTimes: 1,
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'slow',
+          deploymentCount: 2,
+          environments: ['production'],
+        },
+        {
+          bucket: 'unknown',
+          deploymentCount: 1,
+          environments: ['staging'],
+        },
+      ],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {
