@@ -335,6 +335,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('release-readiness')
+  releaseReadiness(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getReleaseReadinessSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

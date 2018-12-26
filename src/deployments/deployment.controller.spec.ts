@@ -1270,4 +1270,45 @@ describe('DeploymentController', () => {
       limit: undefined,
     });
   });
+
+  it('returns release readiness summary with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listApprovalQueue: jest.fn(),
+      listSummaries: jest.fn(),
+      getReleaseReadinessSummary: jest.fn().mockResolvedValue({
+        trackedReleases: 3,
+        blockedReleases: 1,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+      { inspectDrainQueue: jest.fn() } as any,
+    );
+
+    await expect(
+      controller.releaseReadiness({
+        releaseId: 'rel-77' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      trackedReleases: 3,
+      blockedReleases: 1,
+    });
+    expect(deploymentService.getReleaseReadinessSummary).toHaveBeenCalledWith({
+      releaseId: 'rel-77',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
 });

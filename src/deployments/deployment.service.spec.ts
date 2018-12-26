@@ -2326,6 +2326,79 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('summarizes release readiness by release id', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-release-ready-1',
+        releaseId: 'rel-ready',
+        status: DeploymentStatus.Ready,
+        environment: DeploymentEnvironment.Production,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-11-11T09:00:00.000Z'),
+      },
+      {
+        id: 'dep-release-ready-2',
+        releaseId: 'rel-waiting',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Staging,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        createdAt: new Date('2018-11-11T09:05:00.000Z'),
+      },
+      {
+        id: 'dep-release-ready-3',
+        releaseId: 'rel-blocked',
+        status: DeploymentStatus.Failed,
+        environment: DeploymentEnvironment.Production,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-11-11T09:10:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getReleaseReadinessSummary()).resolves.toEqual({
+      trackedReleases: 3,
+      readyReleases: 1,
+      blockedReleases: 1,
+      releasesAwaitingApproval: 1,
+      byRelease: [
+        expect.objectContaining({
+          releaseId: 'rel-blocked',
+          attentionLevel: 'blocked',
+        }),
+        expect.objectContaining({
+          releaseId: 'rel-ready',
+          attentionLevel: 'ready',
+        }),
+        expect.objectContaining({
+          releaseId: 'rel-waiting',
+          attentionLevel: 'waiting-approval',
+        }),
+      ],
+      buckets: [
+        {
+          bucket: 'blocked',
+          deploymentCount: 1,
+          releases: ['rel-blocked'],
+        },
+        {
+          bucket: 'ready',
+          deploymentCount: 1,
+          releases: ['rel-ready'],
+        },
+        {
+          bucket: 'waiting-approval',
+          deploymentCount: 1,
+          releases: ['rel-waiting'],
+        },
+      ],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {
