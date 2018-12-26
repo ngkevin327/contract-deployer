@@ -34,6 +34,7 @@ describe('buildReleaseReadinessSummary', () => {
       readyReleases: 1,
       blockedReleases: 1,
       releasesAwaitingApproval: 1,
+      productionBlockedReleases: 1,
       byRelease: [
         {
           releaseId: 'rel-1',
@@ -61,6 +62,20 @@ describe('buildReleaseReadinessSummary', () => {
           pendingApprovals: 0,
           environments: ['production'],
           attentionLevel: 'blocked',
+        },
+      ],
+      byEnvironment: [
+        {
+          environment: 'production',
+          deploymentCount: 2,
+          blockedReleases: 1,
+          releasesAwaitingApproval: 0,
+        },
+        {
+          environment: 'staging',
+          deploymentCount: 1,
+          blockedReleases: 0,
+          releasesAwaitingApproval: 1,
         },
       ],
       buckets: [
@@ -100,6 +115,7 @@ describe('buildReleaseReadinessSummary', () => {
       readyReleases: 0,
       blockedReleases: 0,
       releasesAwaitingApproval: 0,
+      productionBlockedReleases: 0,
       byRelease: [
         {
           releaseId: 'rel-10',
@@ -109,6 +125,14 @@ describe('buildReleaseReadinessSummary', () => {
           pendingApprovals: 0,
           environments: ['development'],
           attentionLevel: 'watch',
+        },
+      ],
+      byEnvironment: [
+        {
+          environment: 'development',
+          deploymentCount: 1,
+          blockedReleases: 0,
+          releasesAwaitingApproval: 0,
         },
       ],
       buckets: [

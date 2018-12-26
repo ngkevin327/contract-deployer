@@ -2365,6 +2365,7 @@ describe('DeploymentService', () => {
       readyReleases: 1,
       blockedReleases: 1,
       releasesAwaitingApproval: 1,
+      productionBlockedReleases: 1,
       byRelease: [
         expect.objectContaining({
           releaseId: 'rel-blocked',
@@ -2378,6 +2379,20 @@ describe('DeploymentService', () => {
           releaseId: 'rel-waiting',
           attentionLevel: 'waiting-approval',
         }),
+      ],
+      byEnvironment: [
+        {
+          environment: 'production',
+          deploymentCount: 2,
+          blockedReleases: 1,
+          releasesAwaitingApproval: 0,
+        },
+        {
+          environment: 'staging',
+          deploymentCount: 1,
+          blockedReleases: 0,
+          releasesAwaitingApproval: 1,
+        },
       ],
       buckets: [
         {

@@ -5,6 +5,7 @@ export interface ReleaseReadinessSummary {
   readyReleases: number;
   blockedReleases: number;
   releasesAwaitingApproval: number;
+  productionBlockedReleases: number;
   byRelease: Array<{
     releaseId: string;
     deploymentCount: number;
@@ -13,6 +14,12 @@ export interface ReleaseReadinessSummary {
     pendingApprovals: number;
     environments: string[];
     attentionLevel: string;
+  }>;
+  byEnvironment: Array<{
+    environment: string;
+    deploymentCount: number;
+    blockedReleases: number;
+    releasesAwaitingApproval: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -82,6 +89,31 @@ export function buildReleaseReadinessSummary(
         ),
       };
     });
+  const environmentState = releases.reduce<
+    Record<string, { deploymentCount: number; blockedReleases: number; releasesAwaitingApproval: number }>
+  >((memo, release) => {
+    release.environments.forEach((environment) => {
+      const current = memo[environment] || {
+        deploymentCount: 0,
+        blockedReleases: 0,
+        releasesAwaitingApproval: 0,
+      };
+
+      current.deploymentCount += release.deploymentCount;
+
+      if (release.attentionLevel === 'blocked') {
+        current.blockedReleases += 1;
+      }
+
+      if (release.pendingApprovals > 0) {
+        current.releasesAwaitingApproval += 1;
+      }
+
+      memo[environment] = current;
+    });
+
+    return memo;
+  }, {});
   const bucketState = releases.reduce<
     Record<string, { deploymentCount: number; releases: Record<string, boolean> }>
   >((memo, release) => {
@@ -101,7 +133,20 @@ export function buildReleaseReadinessSummary(
     readyReleases: releases.filter((release) => release.attentionLevel === 'ready').length,
     blockedReleases: releases.filter((release) => release.attentionLevel === 'blocked').length,
     releasesAwaitingApproval: releases.filter((release) => release.pendingApprovals > 0).length,
+    productionBlockedReleases: releases.filter(
+      (release) =>
+        release.attentionLevel === 'blocked' &&
+        release.environments.indexOf('production') >= 0,
+    ).length,
     byRelease: releases,
+    byEnvironment: Object.keys(environmentState)
+      .sort()
+      .map((environment) => ({
+        environment,
+        deploymentCount: environmentState[environment].deploymentCount,
+        blockedReleases: environmentState[environment].blockedReleases,
+        releasesAwaitingApproval: environmentState[environment].releasesAwaitingApproval,
+      })),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
