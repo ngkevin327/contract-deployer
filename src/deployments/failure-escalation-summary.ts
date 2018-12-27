@@ -5,6 +5,7 @@ export interface FailureEscalationSummary {
   escalationRequired: number;
   retryableFailures: number;
   unresolvedEscalations: number;
+  attentionActions: number;
   byAction: Array<{
     operatorAction: string;
     deploymentCount: number;
@@ -12,6 +13,12 @@ export interface FailureEscalationSummary {
     retryableFailures: number;
     unresolvedEscalations: number;
     attentionLevel: string;
+  }>;
+  byFailureCategory: Array<{
+    category: string;
+    deploymentCount: number;
+    escalationRequired: number;
+    unresolvedEscalations: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -60,6 +67,29 @@ export function buildFailureEscalationSummary(
     memo[operatorAction] = current;
     return memo;
   }, {});
+  const categoryState = failedDeployments.reduce<
+    Record<string, { deploymentCount: number; escalationRequired: number; unresolvedEscalations: number }>
+  >((memo, deployment) => {
+    const category = readMetadataString(deployment, 'failureCategory') || 'unknown';
+    const current = memo[category] || {
+      deploymentCount: 0,
+      escalationRequired: 0,
+      unresolvedEscalations: 0,
+    };
+
+    current.deploymentCount += 1;
+
+    if (requiresEscalation(deployment)) {
+      current.escalationRequired += 1;
+    }
+
+    if (requiresEscalation(deployment) && !readMetadataBoolean(deployment, 'recoveredFromFailure')) {
+      current.unresolvedEscalations += 1;
+    }
+
+    memo[category] = current;
+    return memo;
+  }, {});
   const actions = Object.keys(actionState)
     .sort()
     .map((operatorAction) => ({
@@ -94,7 +124,16 @@ export function buildFailureEscalationSummary(
     unresolvedEscalations: failedDeployments.filter(
       (deployment) => requiresEscalation(deployment) && !readMetadataBoolean(deployment, 'recoveredFromFailure'),
     ).length,
+    attentionActions: actions.filter((action) => action.attentionLevel !== 'steady').length,
     byAction: actions,
+    byFailureCategory: Object.keys(categoryState)
+      .sort()
+      .map((category) => ({
+        category,
+        deploymentCount: categoryState[category].deploymentCount,
+        escalationRequired: categoryState[category].escalationRequired,
+        unresolvedEscalations: categoryState[category].unresolvedEscalations,
+      })),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({

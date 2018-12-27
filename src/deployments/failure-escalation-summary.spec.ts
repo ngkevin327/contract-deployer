@@ -7,6 +7,7 @@ describe('buildFailureEscalationSummary', () => {
         {
           status: 'failed',
           metadata: {
+            failureCategory: 'rpc',
             failureOperatorAction: 'inspect-rpc',
             retryableFailure: true,
           },
@@ -14,6 +15,7 @@ describe('buildFailureEscalationSummary', () => {
         {
           status: 'failed',
           metadata: {
+            failureCategory: 'rpc',
             failureOperatorAction: 'retry',
             retryableFailure: true,
             recoveredFromFailure: true,
@@ -22,6 +24,7 @@ describe('buildFailureEscalationSummary', () => {
         {
           status: 'failed',
           metadata: {
+            failureCategory: 'approval',
             failureOperatorAction: 'review-approval',
             retryableFailure: false,
           },
@@ -32,6 +35,7 @@ describe('buildFailureEscalationSummary', () => {
       escalationRequired: 2,
       retryableFailures: 2,
       unresolvedEscalations: 2,
+      attentionActions: 2,
       byAction: [
         {
           operatorAction: 'inspect-rpc',
@@ -56,6 +60,20 @@ describe('buildFailureEscalationSummary', () => {
           retryableFailures: 0,
           unresolvedEscalations: 1,
           attentionLevel: 'critical',
+        },
+      ],
+      byFailureCategory: [
+        {
+          category: 'approval',
+          deploymentCount: 1,
+          escalationRequired: 1,
+          unresolvedEscalations: 1,
+        },
+        {
+          category: 'rpc',
+          deploymentCount: 2,
+          escalationRequired: 1,
+          unresolvedEscalations: 1,
         },
       ],
       buckets: [
@@ -86,7 +104,9 @@ describe('buildFailureEscalationSummary', () => {
       escalationRequired: 0,
       retryableFailures: 0,
       unresolvedEscalations: 0,
+      attentionActions: 0,
       byAction: [],
+      byFailureCategory: [],
       buckets: [],
     });
   });

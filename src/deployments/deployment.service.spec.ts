@@ -2420,6 +2420,7 @@ describe('DeploymentService', () => {
         id: 'dep-escalation-1',
         status: DeploymentStatus.Failed,
         metadata: {
+          failureCategory: 'rpc',
           failureOperatorAction: 'inspect-rpc',
           retryableFailure: true,
         },
@@ -2429,6 +2430,7 @@ describe('DeploymentService', () => {
         id: 'dep-escalation-2',
         status: DeploymentStatus.Failed,
         metadata: {
+          failureCategory: 'rpc',
           failureOperatorAction: 'retry',
           retryableFailure: true,
           recoveredFromFailure: true,
@@ -2439,6 +2441,7 @@ describe('DeploymentService', () => {
         id: 'dep-escalation-3',
         status: DeploymentStatus.Failed,
         metadata: {
+          failureCategory: 'approval',
           failureOperatorAction: 'review-approval',
           retryableFailure: false,
         },
@@ -2451,6 +2454,7 @@ describe('DeploymentService', () => {
       escalationRequired: 2,
       retryableFailures: 2,
       unresolvedEscalations: 2,
+      attentionActions: 2,
       byAction: [
         expect.objectContaining({
           operatorAction: 'inspect-rpc',
@@ -2464,6 +2468,20 @@ describe('DeploymentService', () => {
           operatorAction: 'review-approval',
           attentionLevel: 'critical',
         }),
+      ],
+      byFailureCategory: [
+        {
+          category: 'approval',
+          deploymentCount: 1,
+          escalationRequired: 1,
+          unresolvedEscalations: 1,
+        },
+        {
+          category: 'rpc',
+          deploymentCount: 2,
+          escalationRequired: 1,
+          unresolvedEscalations: 1,
+        },
       ],
       buckets: [
         {
