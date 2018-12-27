@@ -127,6 +127,10 @@ import {
   FailureRecoverySummary,
 } from './failure-recovery-summary';
 import {
+  buildFailureEscalationSummary,
+  FailureEscalationSummary,
+} from './failure-escalation-summary';
+import {
   buildValidationDriftSummary,
   ValidationDriftSummary,
 } from './validation-drift-summary';
@@ -650,6 +654,17 @@ export class DeploymentService {
     });
 
     return buildReleaseReadinessSummary(deployments);
+  }
+
+  async getFailureEscalationSummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<FailureEscalationSummary> {
+    const deployments = await this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
+
+    return buildFailureEscalationSummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

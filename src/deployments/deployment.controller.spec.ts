@@ -1311,4 +1311,45 @@ describe('DeploymentController', () => {
       limit: undefined,
     });
   });
+
+  it('returns failure escalation summary with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listApprovalQueue: jest.fn(),
+      listSummaries: jest.fn(),
+      getFailureEscalationSummary: jest.fn().mockResolvedValue({
+        failedDeployments: 3,
+        escalationRequired: 2,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+      { inspectDrainQueue: jest.fn() } as any,
+    );
+
+    await expect(
+      controller.failureEscalation({
+        failureCategory: 'RPC' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      failedDeployments: 3,
+      escalationRequired: 2,
+    });
+    expect(deploymentService.getFailureEscalationSummary).toHaveBeenCalledWith({
+      failureCategory: 'rpc',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
 });

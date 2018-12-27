@@ -2414,6 +2414,72 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('summarizes failure escalation by operator action', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-escalation-1',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          failureOperatorAction: 'inspect-rpc',
+          retryableFailure: true,
+        },
+        createdAt: new Date('2018-11-12T09:00:00.000Z'),
+      },
+      {
+        id: 'dep-escalation-2',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          failureOperatorAction: 'retry',
+          retryableFailure: true,
+          recoveredFromFailure: true,
+        },
+        createdAt: new Date('2018-11-12T09:05:00.000Z'),
+      },
+      {
+        id: 'dep-escalation-3',
+        status: DeploymentStatus.Failed,
+        metadata: {
+          failureOperatorAction: 'review-approval',
+          retryableFailure: false,
+        },
+        createdAt: new Date('2018-11-12T09:10:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getFailureEscalationSummary()).resolves.toEqual({
+      failedDeployments: 3,
+      escalationRequired: 2,
+      retryableFailures: 2,
+      unresolvedEscalations: 2,
+      byAction: [
+        expect.objectContaining({
+          operatorAction: 'inspect-rpc',
+          attentionLevel: 'critical',
+        }),
+        expect.objectContaining({
+          operatorAction: 'retry',
+          attentionLevel: 'steady',
+        }),
+        expect.objectContaining({
+          operatorAction: 'review-approval',
+          attentionLevel: 'critical',
+        }),
+      ],
+      buckets: [
+        {
+          bucket: 'critical',
+          deploymentCount: 2,
+          operatorActions: ['inspect-rpc', 'review-approval'],
+        },
+        {
+          bucket: 'steady',
+          deploymentCount: 1,
+          operatorActions: ['retry'],
+        },
+      ],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {

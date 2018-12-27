@@ -342,6 +342,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('failure-escalation')
+  failureEscalation(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getFailureEscalationSummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,
