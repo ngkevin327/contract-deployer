@@ -603,10 +603,7 @@ export class DeploymentService {
   async getFailureRecoverySummary(
     query: ListDeploymentsQuery = {},
   ): Promise<FailureRecoverySummary> {
-    const deployments = await this.listRequests({
-      ...query,
-      includeFailures: true,
-    });
+    const deployments = await this.loadReportingDeployments(query);
     const maxAttempts = this.configService.get<number>('runtime.maxAttempts') || 4;
 
     return buildFailureRecoverySummary(deployments, maxAttempts);
@@ -615,10 +612,7 @@ export class DeploymentService {
   async getValidationDriftSummary(
     query: ListDeploymentsQuery = {},
   ): Promise<ValidationDriftSummary> {
-    const deployments = await this.listRequests({
-      ...query,
-      includeFailures: true,
-    });
+    const deployments = await this.loadReportingDeployments(query);
 
     return buildValidationDriftSummary(deployments);
   }
@@ -626,10 +620,7 @@ export class DeploymentService {
   async getApprovalOverrideSummary(
     query: ListDeploymentsQuery = {},
   ): Promise<ApprovalOverrideSummary> {
-    const deployments = await this.listRequests({
-      ...query,
-      includeFailures: true,
-    });
+    const deployments = await this.loadReportingDeployments(query);
 
     return buildApprovalOverrideSummary(deployments);
   }
@@ -637,10 +628,7 @@ export class DeploymentService {
   async getCompletionWindowSummary(
     query: ListDeploymentsQuery = {},
   ): Promise<CompletionWindowSummary> {
-    const deployments = await this.listRequests({
-      ...query,
-      includeFailures: true,
-    });
+    const deployments = await this.loadReportingDeployments(query);
 
     return buildCompletionWindowSummary(deployments);
   }
@@ -648,10 +636,7 @@ export class DeploymentService {
   async getReleaseReadinessSummary(
     query: ListDeploymentsQuery = {},
   ): Promise<ReleaseReadinessSummary> {
-    const deployments = await this.listRequests({
-      ...query,
-      includeFailures: true,
-    });
+    const deployments = await this.loadReportingDeployments(query);
 
     return buildReleaseReadinessSummary(deployments);
   }
@@ -659,10 +644,7 @@ export class DeploymentService {
   async getFailureEscalationSummary(
     query: ListDeploymentsQuery = {},
   ): Promise<FailureEscalationSummary> {
-    const deployments = await this.listRequests({
-      ...query,
-      includeFailures: true,
-    });
+    const deployments = await this.loadReportingDeployments(query);
 
     return buildFailureEscalationSummary(deployments);
   }
@@ -1016,6 +998,15 @@ export class DeploymentService {
     }
 
     return Math.min(limit, 100);
+  }
+
+  private loadReportingDeployments(
+    query: ListDeploymentsQuery = {},
+  ): Promise<DeploymentRequestEntity[]> {
+    return this.listRequests({
+      ...query,
+      includeFailures: true,
+    });
   }
 
   private compareApprovalQueueEntries(
