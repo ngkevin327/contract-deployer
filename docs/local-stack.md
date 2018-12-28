@@ -143,6 +143,22 @@ It does not simulate mainnet latency, signer permissions, or production approval
 - a healthy row with a digest fingerprint is normal if the request already reached signing but has not failed
 - a failed row with `review-approval` should send the operator back to approval state before any retry
 
+## Reporting drill
+
+1. Seed at least one ready release, one pending approval, and one failed deployment.
+2. Check `GET /deployments/release-readiness` to confirm the local release slice separates ready, blocked, and waiting approvals.
+3. Check `GET /deployments/validation-drift` if you varied validation metadata across the same release.
+4. Check `GET /deployments/approval-overrides` after recording one approved override with and without a reason.
+5. Check `GET /deployments/completion-window` once at least one deployment has confirmed or failed with timestamps.
+6. Check `GET /deployments/failure-escalation` after the failure drill so the operator actions line up with the raw deployment metadata.
+
+## Reporting notes to capture
+
+- whether production showed the same readiness or validation signals as staging
+- whether any override approvals were missing an explanation
+- whether completion timing depended more on environment or network in the local run
+- whether failure escalation grouped the incident the same way the operator expected from the raw rows
+
 ## Rollback drills
 
 - failures after approval should keep enough context to notify the approval chain about what was rolled back
