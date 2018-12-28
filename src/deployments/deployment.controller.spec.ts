@@ -1352,4 +1352,39 @@ describe('DeploymentController', () => {
       limit: undefined,
     });
   });
+
+  it('returns worker drain summary when the worker dependency is available', async () => {
+    const controller = new DeploymentController(
+      {
+        createRequest: jest.fn(),
+        getRequestById: jest.fn(),
+        getHealth: jest.fn(),
+        getNonceLease: jest.fn(),
+        listNonceLeases: jest.fn(),
+        listRequests: jest.fn(),
+        listSummaries: jest.fn(),
+        approveRequest: jest.fn(),
+      } as any,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+      {
+        inspectDrainQueue: jest.fn().mockResolvedValue({
+          requested: 5,
+          accepted: ['dep-1', 'dep-2'],
+          deferred: ['dep-3'],
+          skipped: ['dep-4'],
+        }),
+      } as any,
+    );
+
+    await expect(controller.workerDrain()).resolves.toEqual(
+      expect.objectContaining({
+        requested: 5,
+        accepted: 2,
+        deferred: 1,
+        skipped: 1,
+      }),
+    );
+  });
 });

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, ServiceUnavailableException } from '@nestjs/common';
 import { CreateDeploymentRequestDto } from './dto/create-deployment-request.dto';
 import { ListDeploymentsQuery } from './dto/list-deployments-query.dto';
 import { DeploymentAuditService } from './deployment-audit.service';
@@ -16,7 +16,7 @@ export class DeploymentController {
     private readonly deploymentAuditService: DeploymentAuditService,
     private readonly deploymentOrchestrator: DeploymentOrchestrator,
     private readonly staleDeploymentRecovery: StaleDeploymentRecovery,
-    private readonly deploymentWorker: DeploymentWorker,
+    private readonly deploymentWorker?: DeploymentWorker,
   ) {}
 
   @Post()
@@ -227,6 +227,10 @@ export class DeploymentController {
 
   @Get('worker-drain')
   async workerDrain() {
+    if (!this.deploymentWorker) {
+      throw new ServiceUnavailableException('worker drain inspection unavailable');
+    }
+
     return buildWorkerDrainSummary(await this.deploymentWorker.inspectDrainQueue());
   }
 
