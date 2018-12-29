@@ -2504,6 +2504,7 @@ describe('DeploymentService', () => {
         id: 'dep-capacity-1',
         status: DeploymentStatus.Pending,
         environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
         attemptCount: 1,
         metadata: {
           approvalStatus: 'approved',
@@ -2514,6 +2515,7 @@ describe('DeploymentService', () => {
         id: 'dep-capacity-2',
         status: DeploymentStatus.Pending,
         environment: DeploymentEnvironment.Production,
+        network: TargetNetwork.Mainnet,
         attemptCount: 0,
         metadata: {
           approvalStatus: 'pending',
@@ -2524,6 +2526,7 @@ describe('DeploymentService', () => {
         id: 'dep-capacity-3',
         status: DeploymentStatus.Pending,
         environment: DeploymentEnvironment.Staging,
+        network: TargetNetwork.Rinkeby,
         attemptCount: 0,
         metadata: {
           approvalStatus: 'approved',
@@ -2537,6 +2540,7 @@ describe('DeploymentService', () => {
       readyForWorker: 2,
       waitingForApproval: 1,
       activeRetries: 1,
+      productionReadyForWorker: 1,
       byEnvironment: [
         {
           environment: 'production',
@@ -2553,6 +2557,20 @@ describe('DeploymentService', () => {
           waitingForApproval: 0,
           activeRetries: 0,
           attentionLevel: 'drainable',
+        },
+      ],
+      byNetwork: [
+        {
+          network: 'mainnet',
+          pendingDeployments: 2,
+          readyForWorker: 1,
+          waitingForApproval: 1,
+        },
+        {
+          network: 'rinkeby',
+          pendingDeployments: 1,
+          readyForWorker: 1,
+          waitingForApproval: 0,
         },
       ],
       buckets: [

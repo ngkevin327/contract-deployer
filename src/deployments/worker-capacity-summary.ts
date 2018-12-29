@@ -5,6 +5,7 @@ export interface WorkerCapacitySummary {
   readyForWorker: number;
   waitingForApproval: number;
   activeRetries: number;
+  productionReadyForWorker: number;
   byEnvironment: Array<{
     environment: string;
     pendingDeployments: number;
@@ -12,6 +13,12 @@ export interface WorkerCapacitySummary {
     waitingForApproval: number;
     activeRetries: number;
     attentionLevel: string;
+  }>;
+  byNetwork: Array<{
+    network: string;
+    pendingDeployments: number;
+    readyForWorker: number;
+    waitingForApproval: number;
   }>;
   buckets: Array<{
     bucket: string;
@@ -53,6 +60,27 @@ export function buildWorkerCapacitySummary(
     memo[environment] = current;
     return memo;
   }, {});
+  const networkState = pendingDeployments.reduce<
+    Record<string, { pendingDeployments: number; readyForWorker: number; waitingForApproval: number }>
+  >((memo, deployment) => {
+    const network = deployment.network || 'unknown';
+    const current = memo[network] || {
+      pendingDeployments: 0,
+      readyForWorker: 0,
+      waitingForApproval: 0,
+    };
+
+    current.pendingDeployments += 1;
+
+    if (readApprovalStatus(deployment) === 'pending') {
+      current.waitingForApproval += 1;
+    } else {
+      current.readyForWorker += 1;
+    }
+
+    memo[network] = current;
+    return memo;
+  }, {});
   const environments = Object.keys(environmentState)
     .sort()
     .map((environment) => ({
@@ -85,7 +113,20 @@ export function buildWorkerCapacitySummary(
     readyForWorker: pendingDeployments.filter((deployment) => readApprovalStatus(deployment) !== 'pending').length,
     waitingForApproval: pendingDeployments.filter((deployment) => readApprovalStatus(deployment) === 'pending').length,
     activeRetries: pendingDeployments.filter((deployment) => deployment.attemptCount > 0).length,
+    productionReadyForWorker: pendingDeployments.filter(
+      (deployment) =>
+        deployment.environment === 'production' &&
+        readApprovalStatus(deployment) !== 'pending',
+    ).length,
     byEnvironment: environments,
+    byNetwork: Object.keys(networkState)
+      .sort()
+      .map((network) => ({
+        network,
+        pendingDeployments: networkState[network].pendingDeployments,
+        readyForWorker: networkState[network].readyForWorker,
+        waitingForApproval: networkState[network].waitingForApproval,
+      })),
     buckets: Object.keys(bucketState)
       .sort()
       .map((bucket) => ({
