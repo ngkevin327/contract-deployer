@@ -2498,6 +2498,78 @@ describe('DeploymentService', () => {
     });
   });
 
+  it('summarizes worker capacity by environment', async () => {
+    repository.find.mockResolvedValue([
+      {
+        id: 'dep-capacity-1',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Production,
+        attemptCount: 1,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-11-13T09:00:00.000Z'),
+      },
+      {
+        id: 'dep-capacity-2',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Production,
+        attemptCount: 0,
+        metadata: {
+          approvalStatus: 'pending',
+        },
+        createdAt: new Date('2018-11-13T09:05:00.000Z'),
+      },
+      {
+        id: 'dep-capacity-3',
+        status: DeploymentStatus.Pending,
+        environment: DeploymentEnvironment.Staging,
+        attemptCount: 0,
+        metadata: {
+          approvalStatus: 'approved',
+        },
+        createdAt: new Date('2018-11-13T09:10:00.000Z'),
+      },
+    ] as DeploymentRequestEntity[]);
+
+    await expect(service.getWorkerCapacitySummary()).resolves.toEqual({
+      pendingDeployments: 3,
+      readyForWorker: 2,
+      waitingForApproval: 1,
+      activeRetries: 1,
+      byEnvironment: [
+        {
+          environment: 'production',
+          pendingDeployments: 2,
+          readyForWorker: 1,
+          waitingForApproval: 1,
+          activeRetries: 1,
+          attentionLevel: 'approval-bound',
+        },
+        {
+          environment: 'staging',
+          pendingDeployments: 1,
+          readyForWorker: 1,
+          waitingForApproval: 0,
+          activeRetries: 0,
+          attentionLevel: 'drainable',
+        },
+      ],
+      buckets: [
+        {
+          bucket: 'approval-bound',
+          deploymentCount: 2,
+          environments: ['production'],
+        },
+        {
+          bucket: 'drainable',
+          deploymentCount: 1,
+          environments: ['staging'],
+        },
+      ],
+    });
+  });
+
   it('keeps failure guidance absent for healthy summaries', async () => {
     repository.find.mockResolvedValue([
       {

@@ -134,6 +134,10 @@ import {
   buildValidationDriftSummary,
   ValidationDriftSummary,
 } from './validation-drift-summary';
+import {
+  buildWorkerCapacitySummary,
+  WorkerCapacitySummary,
+} from './worker-capacity-summary';
 import { DeploymentRequestEntity, DeploymentStatus } from './deployment-request.entity';
 import { filterDeployments } from './deployment-list-filter';
 import { DeploymentStateMachine } from './deployment-state-machine';
@@ -647,6 +651,14 @@ export class DeploymentService {
     const deployments = await this.loadReportingDeployments(query);
 
     return buildFailureEscalationSummary(deployments);
+  }
+
+  async getWorkerCapacitySummary(
+    query: ListDeploymentsQuery = {},
+  ): Promise<WorkerCapacitySummary> {
+    const deployments = await this.loadReportingDeployments(query);
+
+    return buildWorkerCapacitySummary(deployments);
   }
 
   async listApprovalQueue(limit?: number): Promise<ApprovalQueueEntry[]> {

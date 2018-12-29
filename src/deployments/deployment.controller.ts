@@ -353,6 +353,13 @@ export class DeploymentController {
     );
   }
 
+  @Get('worker-capacity')
+  workerCapacity(@Query() query: ListDeploymentsQuery) {
+    return this.deploymentService.getWorkerCapacitySummary(
+      normalizeListDeploymentsQuery(query),
+    );
+  }
+
   @Post(':id/approve/:approvedBy')
   approve(
     @Param('id') id: string,

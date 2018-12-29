@@ -1353,6 +1353,47 @@ describe('DeploymentController', () => {
     });
   });
 
+  it('returns worker capacity summary with normalized filters', async () => {
+    const deploymentService = {
+      createRequest: jest.fn(),
+      getRequestById: jest.fn(),
+      getHealth: jest.fn(),
+      getNonceLease: jest.fn(),
+      getRetryReview: jest.fn(),
+      listNonceLeases: jest.fn(),
+      listRequests: jest.fn(),
+      listApprovalQueue: jest.fn(),
+      listSummaries: jest.fn(),
+      getWorkerCapacitySummary: jest.fn().mockResolvedValue({
+        pendingDeployments: 4,
+        readyForWorker: 2,
+      }),
+      approveRequest: jest.fn(),
+    } as any;
+    const controller = new DeploymentController(
+      deploymentService,
+      { listRecent: jest.fn(), listTimeline: jest.fn() } as any,
+      { prepareForBroadcast: jest.fn() } as any,
+      buildRecovery() as any,
+      { inspectDrainQueue: jest.fn() } as any,
+    );
+
+    await expect(
+      controller.workerCapacity({
+        environment: 'staging' as any,
+        includeFailures: 'false' as any,
+      }),
+    ).resolves.toEqual({
+      pendingDeployments: 4,
+      readyForWorker: 2,
+    });
+    expect(deploymentService.getWorkerCapacitySummary).toHaveBeenCalledWith({
+      environment: 'staging',
+      includeFailures: false,
+      limit: undefined,
+    });
+  });
+
   it('returns worker drain summary when the worker dependency is available', async () => {
     const controller = new DeploymentController(
       {
